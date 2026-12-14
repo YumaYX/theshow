@@ -14,3 +14,4 @@ exclude:
   - .vagrant
   - Makefile
   - Vagrantfile
+  - mkpost
