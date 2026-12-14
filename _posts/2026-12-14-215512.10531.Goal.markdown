@@ -8,6 +8,8 @@ title: "Goal"
 
 - Pacemaker・Corosync・DRBDを使ったサンドボックス
 - HA（高可用性）クラスタ構成を検証
+- 再現性の確保
+- 意味のわからない記事、動作しない記事等の確認・検証
 
 # Task
 
