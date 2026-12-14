@@ -13,6 +13,8 @@ title: "Goal"
 
 - 環境構築
 - 分類・インストール
+- SELinux
+- Firewalld
 - NFSサーバーの冗長
 - Webサーバーの冗長
 - SANの構築
