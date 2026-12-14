@@ -57,3 +57,8 @@ semanage permissive -d drbd_t
 # semanageがない場合は(9)
 dnf install policycoreutils-python-utils
 ```
+
+
+---
+
+コンパイルとかもできたらいいですね。
