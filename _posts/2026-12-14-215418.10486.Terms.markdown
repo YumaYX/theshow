@@ -1,0 +1,10 @@
+---
+layout: post
+category: uncategorized
+title: "Terms"
+---
+
+- ブレインボックス:
+- Pacemaker:
+- Corosync:
+- DRBD(Distributed Replicated Block Device):

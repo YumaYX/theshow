@@ -1,0 +1,23 @@
+---
+layout: post
+category: uncategorized
+title: "Goal"
+---
+
+# Goal
+
+- Pacemaker・Corosync・DRBDを使ったサンドボックス
+- HA（高可用性）クラスタ構成を検証
+
+# Task
+
+- NFSサーバーの冗長
+- Webサーバーの冗長
+- SANの構築
+  - SANの共有
+
+# Environment
+
+- Almalinux9, 10
+- Vagrant
+- KVM/QEMU/libvirt
