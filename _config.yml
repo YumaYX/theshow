@@ -1,0 +1,16 @@
+title: theshow
+description: System Administration Methodology
+baseurl: ""
+url: ""
+
+# Build settings
+theme: minima
+plugins:
+  - jekyll-feed
+
+exclude:
+  - .git
+  - .gitignore
+  - .vagrant
+  - Makefile
+  - Vagrantfile
