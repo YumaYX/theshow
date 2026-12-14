@@ -21,6 +21,7 @@ title: "Goal"
 - Webサーバーの冗長
 - SANの構築
   - SANの共有
+- 自動構築、IaC化
 
 # Environment
 

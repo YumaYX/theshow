@@ -14,7 +14,7 @@ Vagrant.configure('2') do |config|
   end
 
   config.vm.define "machine" do |machine|
-    machine.vm.network :private_network, ip: "172.17.64.100"
+    machine.vm.network :private_network, ip: "172.17.64.101"
   end
 
   config.vm.provision "shell", inline: <<-SHELL
