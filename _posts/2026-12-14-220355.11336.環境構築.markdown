@@ -1,0 +1,7 @@
+---
+layout: post
+category: uncategorized
+title: "環境構築"
+---
+
+[YS910](https://yumayx.github.io/YS910/)参照。
