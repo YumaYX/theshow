@@ -307,12 +307,10 @@ exportfs -v
 
 pcs resource cleanup p_exportfs_dir1
 pcs resource cleanup p_virtip_dir1
-
-
+pcs resource cleanup p_drbd_r0
 
 
 ```
-
 [root@node1 dir1]# 
 [root@node1 dir1]# 
 [root@node1 dir1]# 
@@ -480,3 +478,4 @@ done
 - 両方同時に落ちた場合が考えられる。
 - corosyncのリスタート
 - `pcs property set no-quorum-policy=ignore`にしないと１台の時止まる可能性がある。
+- 綺麗なfail overは`pcs node standby node1` @1。
