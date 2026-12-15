@@ -13,7 +13,15 @@ firewall-cmd --reload
 firewall-cmd --list-all
 ```
 
-サービス詳細確認
+- 2224/tcp はクラスタ管理に必要な基本ポートです。
+- 5405～5412/udp はCorosyncのノード間通信に使用します。
+- 5403/tcp はCorosync QNetdを使用するクォーラムデバイス側で必要です。
+- 9929 はBoothによるマルチサイト構成で必要です。
+- 21064/tcp はGFS2など、DLMを必要とする構成で必要です。
+
+注意： high-availability サービスを許可すると、これらのポートがまとめて開放されます。ただし、実際に通信が発生するかどうかはHAクラスタの構成によって異なります。
+
+## サービス詳細確認
 
 ```sh
 [root@localhost ~]# firewall-cmd --info-service=ssh
