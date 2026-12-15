@@ -11,6 +11,7 @@ title: "Terms"
 - DRBD(Distributed Replicated Block Device):
 - スプリットブレイン:ノード間の通信断絶などにより、複数のノードが互いの状態を正しく把握できず、同時に稼働系（Active）として動いてしまう状態のこと
 - STONITH（Shoot The Other Node In The Head）:HA（高可用性）クラスタにおいて、通信が途絶えたり異常を起こしたりしたノードを強制的に停止・再起動させる「フェンシング」の仕組み。問題のあるノードや同時アクセスによるデータ破損を防止します。
+- BMC:BMC（Baseboard Management Controller）を使ったSTONITH（Shoot The Other Node In The Head）とは、高可用性（HA）クラスタにおいて、応答しなくなった（ハングアップやスプリットブレイン状態の）サーバーを、他の正常なノードから管理コントローラ経由で強制的に電源断・再起動させて切り離す仕組み
 
 - promoted:Primary昇格状態。Unpromotedはそれ以外。
 
