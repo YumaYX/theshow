@@ -4,7 +4,7 @@ category: uncategorized
 title: "NFSサーバー X STONITHなし"
 ---
 
-編集中
+AlmaLinux 9の2ノード構成で、DRBD・Pacemaker・Corosyncを使ったNFS冗長化クラスタを構築し、フェイルオーバーとNFS共有の動作確認した。
 
 ## ソフトバージョン
 
