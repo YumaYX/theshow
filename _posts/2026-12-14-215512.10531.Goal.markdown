@@ -22,6 +22,15 @@ title: "Goal"
 - SANの構築
   - SANの共有
 - 自動構築、IaC化
+- Active-Passive（アクティブ・パッシブ）
+- Active-Active（アクティブ・アクティブ）
+- Load Balanced Cluster（負荷分散クラスタ）
+- Failover Cluster（フェイルオーバークラスタ）
+  - HAProxy、
+  - LVS（Linux Virtual Server）
+  - Keepalived
+  - VRRP（Virtual Router Redundancy Protocol）
+- FSクラスタ
 
 # Environment
 
