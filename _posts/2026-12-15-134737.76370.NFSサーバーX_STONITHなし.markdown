@@ -157,24 +157,11 @@ if hostname | grep -q '1'; then
 
   #/etc/corosync/corosync.confが書き変わる。
   #pcs cluster setup nfscluster node1 addr=172.17.64.101 node2 addr=172.17.64.102
-  #ファイル手動で作ったからいらない、みたい。 --force
+  #ファイル手動で作ったからいらないみたい。 --force
 
   pcs cluster start --all
   pcs cluster enable --all
-
-  # 保留
-  # pcs quorum update two_node=1
-# pcs quorum config
-# 何も出ない
-```
-
-```
-[root@node1 ~]#   pcs quorum update two_node=1
-Error: invalid quorum option 'two_node', allowed options are: 'auto_tie_breaker', 'last_man_standing', 'last_man_standing_window', 'wait_for_all'
-Error: Errors have occurred, therefore pcs is unable to continue
-[root@node1 ~]# 
-```
-
+fi
 ```sh
 
 pcs status
