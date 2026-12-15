@@ -12,6 +12,9 @@ title: "Terms"
 - スプリットブレイン:ノード間の通信断絶などにより、複数のノードが互いの状態を正しく把握できず、同時に稼働系（Active）として動いてしまう状態のこと
 - STONITH（Shoot The Other Node In The Head）:HA（高可用性）クラスタにおいて、通信が途絶えたり異常を起こしたりしたノードを強制的に停止・再起動させる「フェンシング」の仕組み。問題のあるノードや同時アクセスによるデータ破損を防止します。
 
+- promoted:Primary昇格状態。Unpromotedはそれ以外。
+
+
 ## 参考文献
 
 - [Pacemaker用GUI(web)ツール「pcs(pcsd)」とは \| ビジネス継続とITについて考える](https://bcblog.sios.jp/brbd-pacemaker-gui-pcs/)
