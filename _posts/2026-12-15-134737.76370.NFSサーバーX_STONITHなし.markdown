@@ -91,11 +91,11 @@ totem {
           name: node2
       }
     }
-quorum {
-    provider: corosync_votequorum
-    two_node: 1
-    wait_for_all: 1
-}
+    quorum {
+        provider: corosync_votequorum
+        two_node: 1
+        wait_for_all: 1
+    }
     logging {
         to_syslog: yes
     }
@@ -266,13 +266,12 @@ if hostname | grep -q '1'; then
     pcs status
     drbdadm status r0
 
-
     ### ファイルシステム確認・ディレクトリ作成
     df -h /nfsdata
 
-    mkdir -p /nfsdata                    # 1
-    mkdir -p /nfsdata/exports/dir1
-    mkdir -p /nfsdata/nfs_shared_infodir
+    mkdir -pv /nfsdata
+    mkdir -pv /nfsdata/exports/dir1
+    mkdir -pv /nfsdata/nfs_shared_infodir
 
     chown nobody:nobody /nfsdata/exports/dir1
 fi
@@ -332,6 +331,10 @@ if hostname | grep -q '1'; then
     # NFSが動作しないため、検証ではfalseに設定
     pcs property set stonith-enabled=false
 fi
+
+pcs resource cleanup p_exportfs_dir1
+pcs resource cleanup p_virtip_dir1
+pcs resource cleanup p_drbd_r0
 
 pcs status
 pcs status --full
