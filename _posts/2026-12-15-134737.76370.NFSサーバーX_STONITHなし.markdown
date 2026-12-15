@@ -59,6 +59,8 @@ systemctl enable --now chronyd
 
 ### HAクラスタパッケージのインストール
 
+今回の構成では、NFSサーバーはsystemctlで管理するのではなく、Pacemakerより、コントロールする。そのため、システムによる自動起動はオフにする。
+
 ```sh
 # Firewallの設定 - HA
 dnf -y install firewalld
@@ -130,6 +132,8 @@ done
 
 ### DRBDのインストール
 
+DRBDをインストールしていく。標準のレパッケージレポジトリには含まれないため、ELRepoを使えるようにして、そこからダウンロード、インストールを行う。カーネルモジュールの自動読み込み設定も同時に行う。
+
 ```sh
 dnf install -y https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm
 dnf install -y drbd9x-utils kmod-drbd9x
@@ -164,6 +168,8 @@ firewall-cmd --reload
 ```
 
 ### DRBDリソースの作成
+
+DRBDの設定ファイルを作成する。`on <hostname>`の項目には、名前解決できるホスト名を記載する。
 
 ```sh
 cat <<'EOF' > /etc/drbd.d/r0.res
@@ -226,6 +232,7 @@ do
 done
 ```
 
+同期のためのパスワードを新規発行する。haclusterユーザーのパスワードを設定する。その後、冗長（コントロール）するサーバーに認証を行い、クラスターを動作させる。
 
 ```sh
 # クラスタ用 合言葉
@@ -383,10 +390,13 @@ exportfs -v
     1. NFSサーバー `p_nfsserver` NFSサーバーサービスを起動
     1. NFSエクスポート `p_exportfs_dir1` /nfsdata/exports/dir1 をNFS共有として公開
     1. VIP `p_virtip_dir1` 仮想IP 172.17.64.100 を割り当て
+- NFSサーバーを構築したが、需要は限りなく小さいと考えられる。
 
 ---
 
 ## クライアント：マウント
+
+マウントした領域にファイルを書き込みを行う。
 
 ```sh
 mkdir -p /mnt/nfs
@@ -394,6 +404,8 @@ mount -t nfs -o vers=4.1 172.17.64.100:/ /mnt/nfs
 date > /mnt/nfs/nfsdata/exports/dir1/a
 find /mnt/nfs
 ```
+
+NFSサーバーのサービス側のFSの中身を直接確認する。
 
 ```sh
 # node1/2
