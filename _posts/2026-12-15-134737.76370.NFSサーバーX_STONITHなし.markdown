@@ -1,7 +1,7 @@
 ---
 layout: post
 category: uncategorized
-title: "NFSサーバー X STONITHなし"
+title: "NFSサーバー構築 - DRBD・Pacemaker・Corosync/STONITHなし"
 ---
 
 AlmaLinux 9の2ノード構成で、DRBD・Pacemaker・Corosyncを使ったNFS冗長化クラスタを構築し、フェイルオーバーとNFS共有の動作確認した。
@@ -450,3 +450,9 @@ systemctl restart pacemaker
 - corosyncのリスタート`systemctl restart corosync`
 - `pcs property set no-quorum-policy=ignore`を打鍵した。しないと１台の時止まる可能性がある。
 - 綺麗にフェールオーバーするには、`pcs node standby node1`、`pcs node unstandby node1`があって、それを操作することで移動させること。
+
+
+## 参考文献
+
+- [PacemakerとDRBDを使ったNFSクラスタの構築 \| DRBD Tech Info](https://blog.drbd.jp/2024/11/nfs-cluster-with-drbd-pacemaker/)
+    - AL9での、drbd、kmod-drbdインストールがうまくいかないため、現状と状況が変わっている可能性がある。
