@@ -1,0 +1,26 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+Vagrant.configure('2') do |config|
+  config.vm.box = 'almalinux/9'
+
+  config.vm.provider 'libvirt' do |vb|
+    vb.video_type = "virtio"
+    vb.memory = 1024
+    vb.cpus = 2
+  end
+
+  config.vm.define "m_machine" do |machine|
+    machine.vm.network :private_network, ip: "172.17.64.123"
+    machine.vm.hostname = 'node1'
+  end
+
+  config.vm.provision "shell", inline: <<-SHELL
+    echo "hello"
+    sudo reboot
+    echo "after"
+  SHELL
+  config.vm.provision "shell", inline: <<-SHELLAFTR
+    sh /vagrant/after-reboot.sh
+  SHELLAFTR
+end
