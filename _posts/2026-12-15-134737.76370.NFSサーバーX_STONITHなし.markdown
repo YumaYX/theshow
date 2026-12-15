@@ -1,0 +1,468 @@
+---
+layout: post
+category: uncategorized
+title: "NFSサーバーX_STONITHなし"
+---
+
+
+編集中
+
+```sh
+dnf update -y
+
+
+# /etc/hostsの登録 VIP:100, node1:101, node2:102
+cat <<'EOFHOSTS' >> /etc/hosts
+172.17.64.100 node0
+172.17.64.101 node1
+172.17.64.102 node2
+EOFHOSTS
+
+# 時刻同期設定
+dnf install -y chrony
+systemctl enable --now chronyd
+
+# Firewallの設定 - HA
+dnf -y install firewalld
+systemctl enable --now firewalld
+firewall-cmd --permanent --add-service=high-availability
+# ports: 2224/tcp 3121/tcp 5403/tcp 5404/udp 5405-5412/udp 9929/tcp 9929/udp 21064/tcp
+firewall-cmd --reload
+firewall-cmd --list-all
+
+
+dnf install -y dnf-plugins-core
+dnf config-manager --set-enabled highavailability
+dnf install -y pacemaker corosync pcs
+
+cat <<'EOF' > /etc/corosync/corosync.conf
+totem {
+      version: 2
+      secauth: off
+      cluster_name: cluster
+      transport: knet
+      rrp_mode: passive
+    }
+    nodelist {
+      node {
+          ring0_addr: 172.17.64.101
+          nodeid: 1
+          name: node1
+      }
+      node {
+          ring0_addr: 172.17.64.102
+          nodeid: 2
+          name: node2
+      }
+    }
+    quorum {
+        provider: corosync_votequorum
+        two_node: 1
+    }
+    logging {
+        to_syslog: yes
+    }
+EOF
+
+# nodeidで判断しているよう。
+
+for f in pcsd pacemaker
+do
+  systemctl enable --now ${f}
+  systemctl restart ${f}
+done
+
+dnf -y install nfs-utils rpcbind 
+systemctl disable nfs-server
+firewall-cmd --add-service=nfs --permanent
+firewall-cmd --reload
+
+
+
+
+dnf install -y https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm
+dnf install -y drbd9x-utils kmod-drbd9x
+systemctl disable drbd
+echo drbd | sudo tee /etc/modules-load.d/drbd.conf
+
+modprobe drbd
+
+```
+
+
+AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT
+
+sudo su -
+
+```sh
+dnf -y install policycoreutils-python-utils
+semanage permissive -a drbd_t
+
+# ディスク同期用？
+firewall-cmd --permanent --zone=public --add-port=7788/tcp
+firewall-cmd --reload
+
+cat <<'EOF' > /etc/drbd.d/r0.res
+resource r0 {
+    protocol C;
+
+    device /dev/drbd0;
+    disk /dev/vdb;
+    meta-disk internal;
+
+    on node1 {
+        node-id 1;
+        address 172.17.64.101:7788;
+    }
+
+    on node2 {
+        node-id 2;
+        address 172.17.64.102:7788;
+    }
+}
+EOF
+
+drbdadm create-md r0
+drbdadm dump r0
+
+drbdadm up r0
+drbdadm status
+
+mkdir -p /nfsdata
+if hostname | grep -q '1'; then
+  drbdadm --force primary r0 #1
+  mkfs.xfs /dev/drbd0 #1
+fi
+
+systemctl disable --now corosync
+for f in pcsd pacemaker
+do
+  systemctl enable --now ${f}
+done
+
+
+# pacemaker上げると、corosyncも上がる。
+
+for f in pcsd pacemaker corosync
+do
+  systemctl status ${f} | grep -i active
+done
+
+
+# クラスタ用 合言葉
+(echo password; echo password; ) | passwd hacluster
+
+if hostname | grep -q '1'; then
+  (echo password; echo password; ) |  pcs host auth node1 node2 -u hacluster
+
+  #/etc/corosync/corosync.confが書き変わる。
+  #pcs cluster setup nfscluster node1 addr=172.17.64.101 node2 addr=172.17.64.102
+  #ファイル手動で作ったからいらない、みたい。 --force
+
+  pcs cluster start --all
+  pcs cluster enable --all
+
+  # 保留
+  # pcs quorum update two_node=1
+# pcs quorum config
+# 何も出ない
+```
+
+```
+[root@node1 ~]#   pcs quorum update two_node=1
+Error: invalid quorum option 'two_node', allowed options are: 'auto_tie_breaker', 'last_man_standing', 'last_man_standing_window', 'wait_for_all'
+Error: Errors have occurred, therefore pcs is unable to continue
+[root@node1 ~]# 
+```
+
+```sh
+
+pcs status
+corosync-cfgtool -s
+
+
+if hostname | grep -q '1'; then
+
+pcs resource create p_drbd_r0 ocf:linbit:drbd \
+  drbd_resource=r0 \
+  op start interval=0s timeout=240s \
+  op stop interval=0s timeout=100s \
+  op monitor interval=31s timeout=20s role=Unpromoted \
+  op monitor interval=29s timeout=20s role=Promoted
+
+pcs resource promotable p_drbd_r0 \
+  meta promoted-max=1 \
+  promoted-node-max=1 \
+  clone-max=2 \
+  clone-node-max=1 \
+  notify=true
+
+pcs resource create p_fs_drbd0 ocf:heartbeat:Filesystem \
+  device=/dev/drbd0 \
+  directory=/nfsdata \
+  fstype=xfs \
+  options=noatime,nodiratime \
+  op start interval=0s timeout=60s \
+  op stop interval=0s timeout=60s \
+  op monitor interval=20s timeout=40s
+
+pcs constraint order \
+  promote p_drbd_r0-clone then start p_fs_drbd0
+
+pcs constraint colocation add \
+  p_fs_drbd0 with p_drbd_r0-clone \
+  INFINITY with-rsc-role=Promoted
+
+  pcs status
+  drbdadm status r0
+
+  df -h /nfsdata
+    mkdir -p /nfsdata #1
+  mkdir -p /nfsdata/exports/dir1
+  mkdir -p /nfsdata/nfs_shared_infodir
+
+chown nobody:nobody /nfsdata/exports/dir1
+fi
+
+systemctl disable --now nfs-server
+
+if hostname | grep -q '1'; then
+
+pcs resource create p_nfsserver ocf:heartbeat:nfsserver \
+  nfs_shared_infodir=/nfsdata/nfs_shared_infodir \
+  nfs_ip=172.17.64.100 \
+  op start interval=0s timeout=40s \
+  op stop interval=0s timeout=20s \
+  op monitor interval=10s timeout=20s
+
+pcs constraint colocation add \
+  p_nfsserver with p_fs_drbd0 INFINITY
+
+pcs constraint order \
+  p_fs_drbd0 then p_nfsserver
+
+
+pcs resource create p_exportfs_dir1 ocf:heartbeat:exportfs \
+  clientspec=172.17.64.0/24 \
+  directory=/nfsdata/exports/dir1 \
+  fsid=1 \
+  unlock_on_stop=1 \
+  options=rw,sync \
+  op start interval=0s timeout=40s \
+  op stop interval=0s timeout=120s \
+  op monitor interval=10s timeout=20s
+
+
+
+pcs constraint order \
+  p_nfsserver then p_exportfs_dir1
+
+pcs constraint colocation add \
+  p_exportfs_dir1 with p_nfsserver INFINITY
+
+pcs resource create p_virtip_dir1 ocf:heartbeat:IPaddr2 \
+  ip=172.17.64.100 \
+  cidr_netmask=24 \
+  op monitor interval=20s timeout=20s \
+  op start interval=0s timeout=20s \
+  op stop interval=0s timeout=20s
+
+pcs constraint order \
+  p_exportfs_dir1 then p_virtip_dir1
+
+pcs constraint colocation add \
+  p_virtip_dir1 with p_exportfs_dir1 INFINITY
+
+# STONITH - NFSが動作しないため、検証でfalseに。
+pcs property set stonith-enabled=false
+
+
+fi
+
+
+dnf install -y fence-agents-virsh
+
+
+firewall-cmd --permanent --zone=public --add-service=nfs
+firewall-cmd --permanent --zone=public --add-port=2049/tcp
+firewall-cmd --reload
+
+
+pcs status
+pcs status --full
+pcs constraint config
+pcs property config
+
+drbdadm status r0
+
+findmnt /nfsdata
+df -h /nfsdata
+exportfs -v
+
+
+```
+
+---
+失敗状態を解除
+
+pcs resource cleanup p_exportfs_dir1
+
+
+
+
+```
+
+[root@node1 dir1]# 
+[root@node1 dir1]# 
+[root@node1 dir1]# 
+[root@node1 dir1]# pcs status --full
+Cluster name: nfscluster
+Cluster Summary:
+  * Stack: corosync (Pacemaker is running)
+  * Current DC: node1 (1) (version 2.1.11-1.el9-df49d4179) - partition with quorum
+  * Last updated: Tue Dec 15 04:19:10 2026 on node1
+  * Last change:  Tue Dec 15 04:06:36 2026 by hacluster via hacluster on node1
+  * 2 nodes configured
+  * 6 resource instances configured
+
+Node List:
+  * Node node1 (1): online, feature set 3.19.6
+  * Node node2 (2): online, feature set 3.19.6
+
+Full List of Resources:
+  * Clone Set: p_drbd_r0-clone [p_drbd_r0] (promotable):
+    * p_drbd_r0 (ocf:linbit:drbd):       Unpromoted node2
+    * p_drbd_r0 (ocf:linbit:drbd):       Promoted node1
+  * p_fs_drbd0  (ocf:heartbeat:Filesystem):      Started node1
+  * p_nfsserver (ocf:heartbeat:nfsserver):       Started node1
+  * p_exportfs_dir1     (ocf:heartbeat:exportfs):        Started node1
+  * p_virtip_dir1       (ocf:heartbeat:IPaddr2):         Started node1
+
+Node Attributes:
+  * Node: node1 (1):
+    * master-p_drbd_r0                  : 10000     
+  * Node: node2 (2):
+    * master-p_drbd_r0                  : 10000     
+
+Migration Summary:
+  * Node: node2 (2):
+    * p_drbd_r0: migration-threshold=1000000 fail-count=1 last-failure='Tue Dec 15 03:34:55 2026'
+
+Failed Resource Actions:
+  * p_drbd_r0_monitor_29000 on node2 'ok' (0): call=6, status='complete', last-rc-change='Tue Dec 15 03:34:55 2026', queued=0ms, exec=58ms
+
+Tickets:
+
+PCSD Status:
+  node1: Online
+  node2: Online
+
+Daemon Status:
+  corosync: active/enabled
+  pacemaker: active/enabled
+  pcsd: active/enabled
+[root@node1 dir1]# 
+
+
+
+
+[root@node1 dir1]# 
+[root@node1 dir1]# 
+[root@node1 dir1]# drbdadm status r0
+r0 role:Primary
+  disk:UpToDate open:yes
+  node2 role:Secondary
+    peer-disk:UpToDate
+
+[root@node1 dir1]# 
+
+```
+
+```
+
+
+[root@node2 dir1]# 
+[root@node2 dir1]# pcs status --full
+Cluster name: nfscluster
+Cluster Summary:
+  * Stack: corosync (Pacemaker is running)
+  * Current DC: node1 (1) (version 2.1.11-1.el9-df49d4179) - partition with quorum
+  * Last updated: Tue Dec 15 04:19:55 2026 on node2
+  * Last change:  Tue Dec 15 04:06:36 2026 by hacluster via hacluster on node1
+  * 2 nodes configured
+  * 6 resource instances configured
+
+Node List:
+  * Node node1 (1): online, feature set 3.19.6
+  * Node node2 (2): online, feature set 3.19.6
+
+Full List of Resources:
+  * Clone Set: p_drbd_r0-clone [p_drbd_r0] (promotable):
+    * p_drbd_r0 (ocf:linbit:drbd):       Unpromoted node2
+    * p_drbd_r0 (ocf:linbit:drbd):       Promoted node1
+  * p_fs_drbd0  (ocf:heartbeat:Filesystem):      Started node1
+  * p_nfsserver (ocf:heartbeat:nfsserver):       Started node1
+  * p_exportfs_dir1     (ocf:heartbeat:exportfs):        Started node1
+  * p_virtip_dir1       (ocf:heartbeat:IPaddr2):         Started node1
+
+Node Attributes:
+  * Node: node1 (1):
+    * master-p_drbd_r0                  : 10000     
+  * Node: node2 (2):
+    * master-p_drbd_r0                  : 10000     
+
+Migration Summary:
+  * Node: node2 (2):
+    * p_drbd_r0: migration-threshold=1000000 fail-count=1 last-failure='Tue Dec 15 03:34:55 2026'
+
+Failed Resource Actions:
+  * p_drbd_r0_monitor_29000 on node2 'ok' (0): call=6, status='complete', last-rc-change='Tue Dec 15 03:34:55 2026', queued=0ms, exec=58ms
+
+Tickets:
+
+PCSD Status:
+  node1: Online
+  node2: Online
+
+Daemon Status:
+  corosync: active/enabled
+  pacemaker: active/enabled
+  pcsd: active/enabled
+[root@node2 dir1]# 
+
+
+
+[root@node2 dir1]# drbdadm status r0
+r0 role:Secondary
+  disk:UpToDate open:no
+  node1 role:Primary
+    peer-disk:UpToDate
+
+[root@node2 dir1]# 
+
+```
+
+
+```sh
+mount -t nfs -o vers=4.1 172.17.64.100:/ /mnt/nfs
+# node2に同期されていないくても通常動作らしい。
+
+# node1からnode2へのDRBD複製は正常と判断できます。
+```
+
+---
+
+```sh
+#1
+drbdadm --force secondary r0
+
+#2
+drbdadm --force primary r0
+
+#1停止
+
+pcs status
+drbdadm status r0
+```
+
+切り替わりのタイミングがイマイチ不明。
