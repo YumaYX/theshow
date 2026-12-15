@@ -25,8 +25,8 @@ title: "Goal"
 - 自動構築、IaC化
 - Active-Passive（アクティブ・パッシブ）
 - Active-Active（アクティブ・アクティブ）
-- Load Balanced Cluster（負荷分散クラスタ）
 - Failover Cluster（フェイルオーバークラスタ）
+- Load Balanced Cluster（負荷分散クラスタ）
     - HAProxy
     - LVS（Linux Virtual Server）
     - Keepalived
