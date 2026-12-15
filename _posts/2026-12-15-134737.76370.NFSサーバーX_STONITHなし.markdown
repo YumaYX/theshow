@@ -143,8 +143,8 @@ cat <<'EOF' > /etc/drbd.d/r0.res
 resource r0 {
     protocol C;
 
-    device /dev/drbd0;
-    disk /dev/vdb;
+    device    /dev/drbd0;
+    disk      /dev/vdb;
     meta-disk internal;
 
     on node1 {
