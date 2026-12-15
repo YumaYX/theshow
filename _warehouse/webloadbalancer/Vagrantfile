@@ -1,0 +1,122 @@
+
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+Vagrant.configure('2') do |config|
+
+  config.vm.box = 'almalinux/9'
+
+  # 共通設定
+  config.vm.provider 'libvirt' do |vb|
+    vb.video_type = "virtio"
+    vb.memory = 1024
+    vb.cpus = 2
+  end
+
+  # 共通設定：hosts、chrony、firewalld
+  config.vm.provision "shell", inline: <<-SHELL
+    dnf -y update
+
+    # /etc/hosts
+    cat <<'EOFHOSTS' >> /etc/hosts
+172.17.64.100 node0
+172.17.64.101 node1
+172.17.64.102 node2
+EOFHOSTS
+
+    # 時刻同期
+    dnf install -y chrony
+    systemctl enable --now chronyd
+
+    # Firewall
+    dnf install -y firewalld
+    systemctl enable --now firewalld
+  SHELL
+
+  # HAProxyサーバー
+  config.vm.define "lb" do |machine|
+    machine.vm.hostname = 'node0'
+    machine.vm.network :private_network, ip: "172.17.64.100"
+
+    machine.vm.provision "shell", inline: <<-SHELL
+      # HAProxyインストール
+      dnf install -y haproxy
+
+      # Firewall
+      firewall-cmd --permanent --add-service=http
+      firewall-cmd --reload
+
+      # SELinux
+      setsebool -P haproxy_connect_any 1
+
+      # HAProxy設定
+      cat > /etc/haproxy/haproxy.cfg <<'EOFHAPROXY'
+global
+    log         127.0.0.1 local2
+    maxconn     4000
+    user        haproxy
+    group       haproxy
+    daemon
+
+defaults
+    log                     global
+    mode                    http
+    option                  httplog
+    option                  dontlognull
+    timeout connect         5s
+    timeout client          50s
+    timeout server          50s
+
+frontend http_front
+    bind 172.17.64.100:80
+    default_backend web_servers
+
+backend web_servers
+    balance roundrobin
+    option httpchk GET /
+    http-check expect status 200
+
+    server web01 172.17.64.101:80 check inter 3s fall 3 rise 2
+    server web02 172.17.64.102:80 check inter 3s fall 3 rise 2
+EOFHAPROXY
+
+      # 設定チェック・起動
+      haproxy -c -f /etc/haproxy/haproxy.cfg
+      systemctl enable haproxy
+      systemctl restart haproxy
+    SHELL
+  end
+
+  # Webサーバー1
+  config.vm.define "m1" do |machine|
+    machine.vm.hostname = 'node1'
+    machine.vm.network :private_network, ip: "172.17.64.101"
+
+    machine.vm.provision "shell", inline: <<-SHELL
+      dnf install -y httpd
+      echo "This is WEB SERVER 01" > /var/www/html/index.html
+      firewall-cmd --permanent --add-service=http
+      firewall-cmd --reload
+      systemctl enable --now httpd
+    SHELL
+  end
+
+  # Webサーバー2
+  config.vm.define "m2" do |machine|
+    machine.vm.hostname = 'node2'
+    machine.vm.network :private_network, ip: "172.17.64.102"
+
+    machine.vm.provision "shell", inline: <<-SHELL
+
+      dnf install -y httpd
+
+      echo "This is WEB SERVER 02" > /var/www/html/index.html
+
+      firewall-cmd --permanent --add-service=http
+      firewall-cmd --reload
+
+      systemctl enable --now httpd
+    SHELL
+  end
+end
+
