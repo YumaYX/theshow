@@ -208,16 +208,6 @@ if hostname | grep -q '1'; then
 fi
 
 if hostname | grep -q '1'; then
-
-    ### ファイルシステム確認・ディレクトリ作成
-    df -h /nfsdata
-
-    mkdir -pv /nfsdata
-    mkdir -pv /nfsdata/exports/dir1
-    mkdir -pv /nfsdata/nfs_shared_infodir
-
-    chown nobody:nobody /nfsdata/exports/dir1
-
     ### DRBDリソース登録
     pcs resource create p_drbd_r0 ocf:linbit:drbd \
         drbd_resource=r0 \
@@ -259,6 +249,22 @@ if hostname | grep -q '1'; then
     pcs status
     drbdadm status r0
 
+    ### ファイルシステム確認・ディレクトリ作成
+
+    # Filesystemのマウント完了を待つ
+    for i in {1..30}; do
+        if findmnt -M /nfsdata >/dev/null; then
+            break
+        fi
+        sleep 2
+    done
+    df -h /nfsdata
+
+    mkdir -pv /nfsdata
+    mkdir -pv /nfsdata/exports/dir1
+    mkdir -pv /nfsdata/nfs_shared_infodir
+
+    chown nobody:nobody /nfsdata/exports/dir1
 fi
 
 systemctl disable --now nfs-server
@@ -316,20 +322,7 @@ if hostname | grep -q '1'; then
     # NFSが動作しないため、検証ではfalseに設定
     pcs property set stonith-enabled=false
 
-
-    ### ファイルシステム確認・ディレクトリ作成
-    df -h /nfsdata
-
-    mkdir -pv /nfsdata
-    mkdir -pv /nfsdata/exports/dir1
-    mkdir -pv /nfsdata/nfs_shared_infodir
-
-    chown nobody:nobody /nfsdata/exports/dir1
 fi
-
-pcs resource cleanup p_exportfs_dir1
-pcs resource cleanup p_virtip_dir1
-pcs resource cleanup p_drbd_r0
 
 ls -1 /nfsdata/
 

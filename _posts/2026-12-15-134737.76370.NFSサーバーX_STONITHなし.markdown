@@ -6,24 +6,6 @@ title: "NFSサーバー X STONITHなし"
 
 編集中
 
-1. OS・クラスタ基盤の準備
-    1. OS基本設定
-    1. HAクラスタパッケージのインストール
-    1. Corosync設定
-1. DRBDストレージの構築
-    1. DRBDのインストール
-    1. DRBDの初期設定
-    1. DRBDリソースの作成
-    1. 初期Primary化・ファイルシステム作成
-1. PacemakerによるHA制御の構築
-    1. クラスタ認証・起動
-    1. DRBDリソース登録
-    1. Filesystemリソース登録
-    1. NFSサーバーリソース登録
-    1. NFSエクスポートリソース登録
-    1. VIPリソース登録
-    1. リソース制約・クラスタ設定
-
 ## OS・クラスタ基盤の準備
 
 ### OS基本設定
@@ -221,6 +203,8 @@ if hostname | grep -q '1'; then
 fi
 ```
 
+Filesystemのマウント完了を待つ - /nfsdataをマウントさせた状態で、ディレクトリを作成する必要があるため、waitを入れる。
+マウント後の場所に、ディレクトリがないと、NFSサービスが起動していかない。
 
 ```sh
 if hostname | grep -q '1'; then
@@ -238,7 +222,6 @@ if hostname | grep -q '1'; then
         clone-max=2 \
         clone-node-max=1 \
         notify=true
-
 
     ### Filesystemリソース登録
     pcs resource create p_fs_drbd0 ocf:heartbeat:Filesystem \
@@ -265,6 +248,23 @@ if hostname | grep -q '1'; then
     pcs status
     drbdadm status r0
 
+    ### ファイルシステム確認・ディレクトリ作成
+
+    # Filesystemのマウント完了を待つ - /nfsdataをマウントさせた状態で、ディレクトリを作成する必要があるため、waitを入れる。
+    # マウント後の場所に、ディレクトリがないと、NFSサービスが起動していかない。
+    for i in {1..30}; do
+        if findmnt -M /nfsdata >/dev/null; then
+            break
+        fi
+        sleep 2
+    done
+    df -h /nfsdata
+
+    mkdir -pv /nfsdata
+    mkdir -pv /nfsdata/exports/dir1
+    mkdir -pv /nfsdata/nfs_shared_infodir
+
+    chown nobody:nobody /nfsdata/exports/dir1
 fi
 
 systemctl disable --now nfs-server
@@ -322,23 +322,7 @@ if hostname | grep -q '1'; then
     # NFSが動作しないため、検証ではfalseに設定
     pcs property set stonith-enabled=false
 
-
-    ### ファイルシステム確認・ディレクトリ作成
-    df -h /nfsdata
-
-    mkdir -pv /nfsdata
-    mkdir -pv /nfsdata/exports/dir1
-    mkdir -pv /nfsdata/nfs_shared_infodir
-
-    chown nobody:nobody /nfsdata/exports/dir1
 fi
-
-
-
-
-pcs resource cleanup p_exportfs_dir1
-pcs resource cleanup p_virtip_dir1
-pcs resource cleanup p_drbd_r0
 
 pcs status
 pcs status --full
@@ -357,8 +341,9 @@ exportfs -v
 ## クライアント：マウント
 
 ```sh
+mkdir -p /mnt/nfs
 mount -t nfs -o vers=4.1 172.17.64.100:/ /mnt/nfs
-date > /mnt/nfs/exports/dir1/a
+date > /mnt/nfs/nfsdata/exports/dir1/a
 find /mnt/nfs
 ```
 
