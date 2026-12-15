@@ -111,6 +111,13 @@ reboot
 modprobe drbd
 ```
 
+    使用できない場合の表示：
+    ```
+    [root@localhost ~]# modprobe drbd
+    modprobe: FATAL: Module drbd not found in directory /lib/modules/5.14.0-687.42.1.el9_8.x86_64
+    [root@localhost ~]# 
+    ```
+
 ```sh
 dnf -y install policycoreutils-python-utils
 semanage permissive -a drbd_t
