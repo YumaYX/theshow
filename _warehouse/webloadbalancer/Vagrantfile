@@ -15,7 +15,7 @@ Vagrant.configure('2') do |config|
 
   # 共通設定：hosts、chrony、firewalld
   config.vm.provision "shell", inline: <<-SHELL
-    dnf -y update
+    #dnf -y update
 
     # /etc/hosts
     cat <<'EOFHOSTS' >> /etc/hosts

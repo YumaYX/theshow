@@ -4,9 +4,7 @@ category: uncategorized
 title: "WEB Load Balancer - HAProxy"
 ---
 
-
 ## Common
-
 
 ```sh
 dnf -y update
