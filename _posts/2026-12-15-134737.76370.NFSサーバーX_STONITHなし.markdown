@@ -1,15 +1,43 @@
 ---
 layout: post
 category: uncategorized
-title: "NFSサーバーX_STONITHなし"
+title: "NFSサーバー X STONITHなし"
 ---
-
 
 編集中
 
+
+1. OS・クラスタ基盤の準備
+  1. OS基本設定
+  1. HAクラスタパッケージのインストール
+  1. Corosync設定
+1. DRBDストレージの構築
+  1. DRBDのインストール
+  1. DRBDの初期設定
+  1. DRBDリソースの作成
+  1. 初期Primary化・ファイルシステム作成
+1. PacemakerによるHA制御の構築
+  1. クラスタ認証・起動
+  1. DRBDリソース登録
+  1. Filesystemリソース登録
+  1. NFSサーバーリソース登録
+  1. NFSエクスポートリソース登録
+  1. VIPリソース登録
+  1. リソース制約・クラスタ設定
+1. 構築結果の確認・動作検証
+  1. クラスタ状態確認
+  1. DRBD状態確認
+  1. ファイルシステム確認
+  1. NFSエクスポート確認
+  1. フェイルオーバー確認
+
+
+## OS・クラスタ基盤の準備
+
+### OS基本設定
+
 ```sh
 dnf update -y
-
 
 # /etc/hostsの登録 VIP:100, node1:101, node2:102
 cat <<'EOFHOSTS' >> /etc/hosts
@@ -21,7 +49,11 @@ EOFHOSTS
 # 時刻同期設定
 dnf install -y chrony
 systemctl enable --now chronyd
+```
 
+### HAクラスタパッケージのインストール
+
+```sh
 # Firewallの設定 - HA
 dnf -y install firewalld
 systemctl enable --now firewalld
@@ -30,7 +62,16 @@ firewall-cmd --permanent --add-service=high-availability
 firewall-cmd --reload
 firewall-cmd --list-all
 
+# NFS Server
+dnf -y install nfs-utils rpcbind 
+systemctl disable nfs-server
+firewall-cmd --add-service=nfs --permanent
+firewall-cmd --reload
+```
 
+### Corosync設定
+
+```sh
 dnf install -y dnf-plugins-core
 dnf config-manager --set-enabled highavailability
 dnf install -y pacemaker corosync pcs
@@ -64,44 +105,48 @@ quorum {
         to_syslog: yes
     }
 EOF
-
-# nodeidで判断しているよう。
+# nodeid:で判断しているよう。
 
 for f in pcsd pacemaker
 do
   systemctl enable --now ${f}
   systemctl restart ${f}
+  sleep 3
 done
+```
 
-dnf -y install nfs-utils rpcbind 
-systemctl disable nfs-server
-firewall-cmd --add-service=nfs --permanent
-firewall-cmd --reload
+## DRBDストレージの構築
 
+### DRBDのインストール
 
-
-
+```sh
 dnf install -y https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm
 dnf install -y drbd9x-utils kmod-drbd9x
 systemctl disable drbd
 echo drbd | sudo tee /etc/modules-load.d/drbd.conf
 
 modprobe drbd
-
 ```
 
-AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT
+### DRBDの初期設定
 
-`sudo su -`
+AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER 
+
+`#sudo su -`
 
 ```sh
 dnf -y install policycoreutils-python-utils
 semanage permissive -a drbd_t
 
-# ディスク同期用？
+# ディスク同期用7788
 firewall-cmd --permanent --zone=public --add-port=7788/tcp
 firewall-cmd --reload
 
+```
+
+### DRBDリソースの作成
+
+```sh
 cat <<'EOF' > /etc/drbd.d/r0.res
 resource r0 {
     protocol C;
@@ -147,8 +192,12 @@ for f in pcsd pacemaker corosync
 do
   systemctl status ${f} | grep -i active
 done
+```
+
+### 初期Primary化・ファイルシステム作成
 
 
+```sh
 # クラスタ用 合言葉
 (echo password; echo password; ) | passwd hacluster
 
@@ -156,8 +205,8 @@ if hostname | grep -q '1'; then
   (echo password; echo password; ) |  pcs host auth node1 node2 -u hacluster
 
   #/etc/corosync/corosync.confが書き変わる。
-  #pcs cluster setup nfscluster node1 addr=172.17.64.101 node2 addr=172.17.64.102
-  #ファイル手動で作ったからいらないみたい。 --force
+  pcs cluster setup nfscluster node1 addr=172.17.64.101 node2 addr=172.17.64.102 --force
+  #ファイル手動で作ったからいらないみたい。
 
   pcs cluster start --all
   pcs cluster enable --all
