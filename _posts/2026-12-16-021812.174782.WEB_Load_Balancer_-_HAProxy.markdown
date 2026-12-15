@@ -4,6 +4,8 @@ category: uncategorized
 title: "WEB Load Balancer - HAProxy"
 ---
 
+ロードバランサーHAProxyを使ってみる。
+
 ## Version
 
 ```
@@ -87,7 +89,7 @@ systemctl enable haproxy
 systemctl restart haproxy
 ```
 
-## Web #1
+## Web server #1
 
 ```sh
 hostnamectl set-hostname --static node1
@@ -98,7 +100,7 @@ firewall-cmd --reload
 systemctl enable --now httpd
 ```
 
-## Web #2
+## Web server #2
 
 ```sh
 hostnamectl set-hostname --static node2
@@ -117,6 +119,8 @@ do
     curl -s http://172.17.64.100/
 done
 ```
+
+打鍵結果
 
 ```
 $ for i in {1..10}
