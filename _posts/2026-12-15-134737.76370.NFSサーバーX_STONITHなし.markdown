@@ -78,7 +78,8 @@ firewall-cmd --reload
 
 ### Corosync設定
 
-`/etc/corosync/corosync.conf`はホストをnodeidで判断している模様。
+- `/etc/corosync/corosync.conf`はホストをnodeidで判断している模様。
+- corosync.confは`systemctl restart`した時に読み込まれる。
 
 ```sh
 dnf install -y dnf-plugins-core
