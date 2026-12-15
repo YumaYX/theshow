@@ -306,6 +306,7 @@ exportfs -v
 失敗状態を解除
 
 pcs resource cleanup p_exportfs_dir1
+pcs resource cleanup p_virtip_dir1
 
 
 
