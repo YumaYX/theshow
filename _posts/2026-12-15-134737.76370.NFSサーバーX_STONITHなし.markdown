@@ -55,10 +55,11 @@ totem {
           name: node2
       }
     }
-    quorum {
-        provider: corosync_votequorum
-        two_node: 1
-    }
+quorum {
+    provider: corosync_votequorum
+    two_node: 1
+    wait_for_all: 1
+}
     logging {
         to_syslog: yes
     }
@@ -463,7 +464,19 @@ drbdadm --force primary r0
 
 pcs status
 drbdadm status r0
+
+for f in pcsd pacemaker corosync
+do
+  systemctl status ${f} | grep -i active
+done
 ```
 
 - 切り替わりのタイミングがイマイチ不明。→m1 prime,m2 vip mount,m1 haltで、m2に自動でファイルは転送（同期）された。
-- 現在のVagrantfileはprovisionしない方がいい。
+- 現在のVagrantfileはprovision（confファイルの上書きが発生してしまう）しない方がいい。
+  ```sh
+  drbdadm up r0
+  drbdadm status
+  ```
+- 両方同時に落ちた場合が考えられる。
+- corosyncのリスタート
+- `pcs property set no-quorum-policy=ignore`にしないと１台の時止まる可能性がある。
