@@ -6,6 +6,37 @@ title: "NFSサーバー X STONITHなし"
 
 編集中
 
+## ソフトバージョン
+
+```
+[root@node1 ~]# pcs --version
+0.11.12
+[root@node1 ~]# 
+
+[root@node1 ~]# corosync -v
+Corosync Cluster Engine, version '3.1.10'
+Copyright (c) 2006-2021 Red Hat, Inc.
+
+Built-in features: dbus systemd xmlconf vqsim nozzle snmp pie relro bindnow
+Available crypto models: nss openssl
+Available compression models: zlib lz4 lz4hc lzo2 lzma bzip2 zstd
+[root@node1 ~]# 
+
+[root@node1 ~]# pacemakerd --version
+Pacemaker 2.1.11-1.el9
+Written by Andrew Beekhof and the Pacemaker project contributors
+[root@node1 ~]# 
+
+[root@node1 ~]# drbdadm --version
+DRBDADM_BUILDTAG=GIT-hash:\ 1089386bd64e03d7ea16b4040b5cf8b08d7680f3\ build\ by\ mockbuild@0d18699bf8ff43f6a73831f707fcde20\,\ 2026-11-28\ 14:37:36
+DRBDADM_API_VERSION=2
+DRBD_KERNEL_VERSION_CODE=0x090305
+DRBD_KERNEL_VERSION=9.3.5
+DRBDADM_VERSION_CODE=0x092401
+DRBDADM_VERSION=9.36.1
+[root@node1 ~]# 
+```
+
 ## OS・クラスタ基盤の準備
 
 ### OS基本設定
