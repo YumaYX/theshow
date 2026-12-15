@@ -57,7 +57,8 @@ firewall-cmd --list-all
 # NFS Server
 dnf -y install nfs-utils rpcbind 
 systemctl disable nfs-server
-firewall-cmd --add-service=nfs --permanent
+firewall-cmd --permanent --zone=public --add-service=nfs
+firewall-cmd --permanent --zone=public --add-port=2049/tcp
 firewall-cmd --reload
 ```
 
@@ -331,11 +332,6 @@ if hostname | grep -q '1'; then
     pcs property set stonith-enabled=false
 fi
 
-firewall-cmd --permanent --zone=public --add-service=nfs
-firewall-cmd --permanent --zone=public --add-port=2049/tcp
-firewall-cmd --reload
-
-
 pcs status
 pcs status --full
 pcs constraint config
@@ -473,6 +469,8 @@ r0 role:Secondary
 
 ```sh
 mount -t nfs -o vers=4.1 172.17.64.100:/ /mnt/nfs
+date > /mnt/nfs/a
+find /mnt/nfs
 ```
 
 この時点で、ファイルがnode2に同期されていないくても通常動作らしい。
