@@ -1,7 +1,7 @@
 ---
 layout: post
 category: uncategorized
-title: "NFSサーバー_X_STONITHなし状態"
+title: "NFSサーバー X STONITHなし状態"
 ---
 
 ## 動作した状態の確認結果

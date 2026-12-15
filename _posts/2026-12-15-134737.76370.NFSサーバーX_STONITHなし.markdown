@@ -7,22 +7,22 @@ title: "NFSサーバー X STONITHなし"
 編集中
 
 1. OS・クラスタ基盤の準備
-  1. OS基本設定
-  1. HAクラスタパッケージのインストール
-  1. Corosync設定
+    1. OS基本設定
+    1. HAクラスタパッケージのインストール
+    1. Corosync設定
 1. DRBDストレージの構築
-  1. DRBDのインストール
-  1. DRBDの初期設定
-  1. DRBDリソースの作成
-  1. 初期Primary化・ファイルシステム作成
+    1. DRBDのインストール
+    1. DRBDの初期設定
+    1. DRBDリソースの作成
+    1. 初期Primary化・ファイルシステム作成
 1. PacemakerによるHA制御の構築
-  1. クラスタ認証・起動
-  1. DRBDリソース登録
-  1. Filesystemリソース登録
-  1. NFSサーバーリソース登録
-  1. NFSエクスポートリソース登録
-  1. VIPリソース登録
-  1. リソース制約・クラスタ設定
+    1. クラスタ認証・起動
+    1. DRBDリソース登録
+    1. Filesystemリソース登録
+    1. NFSサーバーリソース登録
+    1. NFSエクスポートリソース登録
+    1. VIPリソース登録
+    1. リソース制約・クラスタ設定
 
 ## OS・クラスタ基盤の準備
 
@@ -123,13 +123,17 @@ modprobe drbd
 
 ### DRBDの初期設定
 
-AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER REBOOT### AFTER 
+```sh
+reboot
+#sudo su -
+```
 
-`#sudo su -`
+ここで、OSをリブートさせる。DRBDのカーネルモジュールは再起動しないと有効化、使用できなかった。
 
 ```sh
 dnf -y install policycoreutils-python-utils
 semanage permissive -a drbd_t
+# semanage打鍵必須か確認中
 
 # ディスク同期用7788
 firewall-cmd --permanent --zone=public --add-port=7788/tcp
