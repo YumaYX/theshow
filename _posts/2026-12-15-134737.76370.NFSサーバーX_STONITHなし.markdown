@@ -76,9 +76,11 @@ firewall-cmd --permanent --zone=public --add-port=2049/tcp
 firewall-cmd --reload
 ```
 
+NFS（Network File System）の通信に使用されるポート。NFSv4で使用される。
+
 ### Corosync設定
 
-- `/etc/corosync/corosync.conf`はホストをnodeidで判断している模様。
+- `/etc/corosync/corosync.conf`はホストを`nodeid:`で判断している模様。
 - corosync.confは`systemctl restart`した時に読み込まれる。
 
 ```sh
@@ -145,11 +147,9 @@ modprobe drbd
 ```
 
 使用できない場合の表示：
-```
-[root@localhost ~]# modprobe drbd
-modprobe: FATAL: Module drbd not found in directory /lib/modules/5.14.0-687.42.1.el9_8.x86_64
-[root@localhost ~]# 
-```
+> [root@localhost ~]# modprobe drbd
+> modprobe: FATAL: Module drbd not found in directory /lib/modules/5.14.0-687.42.1.el9_8.x86_64
+> [root@localhost ~]# 
 
 - semanage打鍵必須 - 打鍵しないと、DRBDが動作しない。最小の許可設定を見つけたい。
 - 次のステップで使用するディスク同期用ポート7788を解放する。
@@ -189,10 +189,14 @@ EOF
 
 ### 初期Primary化・ファイルシステム作成
 
+DRBD（Distributed Replicated Block Device）の初期化・起動コマンド。
+
 ```sh
+# DRBDリソースr0のメタデータを作成
 drbdadm create-md r0
 drbdadm dump r0
 
+# DRBDリソースr0を起動する:接続/同期
 drbdadm up r0
 drbdadm status
 
@@ -202,7 +206,7 @@ mkdir -p /nfsdata
 ## PacemakerによるHA制御の構築
 ### クラスタ認証・起動
 
-pacemaker上げると、corosyncも上がる。上がるというのはサービスが起動するということ。そのため、pcsd, pacemakerのみをあげるようにしている。
+Pacemakerを起動すると、連動してCorosyncも起動する仕様となっていた。そのため、Corosyncを起動させず、pcsdとPacemakerのみを起動する構成としている。
 
 ```sh
 if hostname | grep -q '1'; then
@@ -342,7 +346,7 @@ if hostname | grep -q '1'; then
     pcs property set stonith-enabled=false
 
     ### ファイルシステム確認・ディレクトリ作成
-    # Filesystemのマウント完了を待つ
+    # 重要：Filesystemのマウント完了を待つ
     for i in {1..30}; do
         if findmnt -M /nfsdata >/dev/null; then
             break
