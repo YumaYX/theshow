@@ -526,7 +526,6 @@ pcs status --full
 
 systemctl restart corosync
 systemctl restart pacemaker
-
 # 等々のコマンドで復旧させる。
 ```
 
