@@ -55,7 +55,7 @@ semanage permissive -d drbd_t
 
 ```sh
 # semanageがない場合は(9)
-dnf install policycoreutils-python-utils
+dnf -y install policycoreutils-python-utils
 ```
 
 
