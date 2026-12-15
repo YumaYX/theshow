@@ -368,7 +368,13 @@ df -h /nfsdata
 exportfs -v
 ```
 
-- Filesystemのマウント完了を待つ - /nfsdataをマウントさせた状態で、ディレクトリを作成する必要があるため、waitを入れる。マウント後の場所に、ディレクトリがないと、NFSサービスが起動していかない。startするときに、マウントされるため、マウントが始まるのを待ち受け、マウントが完了した状態で、mkdirを打鍵するようにしている。
+- NFSマウントの完了を待ってからディレクトリを作成するため、wait処理を入れている。NFSサービスの起動時に /nfsdata がマウントされるため、マウント完了前にディレクトリを作成すると、意図したマウント先にディレクトリが作成されない可能性がある。そのため、マウントの開始・完了を待ち受け、マウントされた状態を確認してから mkdir を実行するようにしている。
+- 登録されている制約（order / colocation）から、以下の順番で起動する。
+    1. DRBD `p_drbd_r0` DRBDリソースを起動し、Promoted（プライマリ）に昇格
+    1. Filesystem `p_fs_drbd0` /dev/drbd0 を /nfsdata にマウント
+    1. NFSサーバー `p_nfsserver` NFSサーバーサービスを起動
+    1. NFSエクスポート `p_exportfs_dir1` /nfsdata/exports/dir1 をNFS共有として公開
+    1. VIP `p_virtip_dir1` 仮想IP 172.17.64.100 を割り当て
 
 ---
 
