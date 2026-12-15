@@ -151,10 +151,12 @@ modprobe: FATAL: Module drbd not found in directory /lib/modules/5.14.0-687.42.1
 [root@localhost ~]# 
 ```
 
+- semanage打鍵必須 - 打鍵しないと、DRBDが動作しない。最小の許可設定を見つけたい。
+- 次のステップで使用するディスク同期用ポート7788を解放する。
+
 ```sh
 dnf -y install policycoreutils-python-utils
 semanage permissive -a drbd_t
-# semanage打鍵必須 - 打鍵しないと、DRBDが動作しない。最小を見つけたい。
 
 # ディスク同期用7788
 firewall-cmd --permanent --zone=public --add-port=7788/tcp
@@ -200,6 +202,8 @@ mkdir -p /nfsdata
 ## PacemakerによるHA制御の構築
 ### クラスタ認証・起動
 
+pacemaker上げると、corosyncも上がる。上がるというのはサービスが起動するということ。そのため、pcsd, pacemakerのみをあげるようにしている。
+
 ```sh
 if hostname | grep -q '1'; then
     drbdadm --force primary r0 #1
@@ -211,7 +215,6 @@ for f in pcsd pacemaker
 do
     systemctl enable --now ${f}
 done
-# pacemaker上げると、corosyncも上がる。
 
 for f in pcsd pacemaker corosync
 do
