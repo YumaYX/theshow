@@ -241,9 +241,6 @@ if hostname | grep -q '1'; then
 fi
 ```
 
-Filesystemのマウント完了を待つ - /nfsdataをマウントさせた状態で、ディレクトリを作成する必要があるため、waitを入れる。
-マウント後の場所に、ディレクトリがないと、NFSサービスが起動していかない。
-
 ```sh
 if hostname | grep -q '1'; then
     ### DRBDリソース登録
@@ -369,6 +366,8 @@ findmnt /nfsdata
 df -h /nfsdata
 exportfs -v
 ```
+
+- Filesystemのマウント完了を待つ - /nfsdataをマウントさせた状態で、ディレクトリを作成する必要があるため、waitを入れる。マウント後の場所に、ディレクトリがないと、NFSサービスが起動していかない。startするときに、マウントされるため、マウントが始まるのを待ち受け、マウントが完了した状態で、mkdirを打鍵するようにしている。
 
 ---
 
