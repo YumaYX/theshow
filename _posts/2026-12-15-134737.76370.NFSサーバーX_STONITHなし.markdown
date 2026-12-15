@@ -465,4 +465,4 @@ pcs status
 drbdadm status r0
 ```
 
-切り替わりのタイミングがイマイチ不明。
+- 切り替わりのタイミングがイマイチ不明。→m1 prime,m2 vip mount,m1 haltで、m2に自動でファイルは転送（同期）された。
