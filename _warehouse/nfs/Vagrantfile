@@ -27,8 +27,307 @@ Vagrant.configure('2') do |config|
 
 #dnf update -y
 
-echo 'DONE! DONE! DONE! DONE! DONE! DONE! DONE! DONE!'
-  SHELL
+# /etc/hostsの登録 VIP:100, node1:101, node2:102
+cat <<'EOFHOSTS' >> /etc/hosts
+172.17.64.100 node0
+172.17.64.101 node1
+172.17.64.102 node2
+EOFHOSTS
 
+# 時刻同期設定
+dnf install -y chrony
+systemctl enable --now chronyd
+
+
+
+
+# Firewallの設定 - HA
+dnf -y install firewalld
+systemctl enable --now firewalld
+firewall-cmd --permanent --add-service=high-availability
+# ports: 2224/tcp 3121/tcp 5403/tcp 5404/udp 5405-5412/udp 9929/tcp 9929/udp 21064/tcp
+firewall-cmd --reload
+firewall-cmd --list-all
+
+# NFS Server
+dnf -y install nfs-utils rpcbind 
+systemctl disable nfs-server
+firewall-cmd --permanent --zone=public --add-service=nfs
+firewall-cmd --permanent --zone=public --add-port=2049/tcp
+firewall-cmd --reload
+
+
+
+
+dnf install -y dnf-plugins-core
+dnf config-manager --set-enabled highavailability
+dnf install -y pacemaker corosync pcs
+
+cat <<'EOF' > /etc/corosync/corosync.conf
+totem {
+      version: 2
+      secauth: off
+      cluster_name: cluster
+      transport: knet
+      rrp_mode: passive
+    }
+    nodelist {
+      node {
+          ring0_addr: 172.17.64.101
+          nodeid: 1
+          name: node1
+      }
+      node {
+          ring0_addr: 172.17.64.102
+          nodeid: 2
+          name: node2
+      }
+    }
+quorum {
+    provider: corosync_votequorum
+    two_node: 1
+    wait_for_all: 1
+}
+    logging {
+        to_syslog: yes
+    }
+EOF
+
+for f in pcsd pacemaker
+do
+  systemctl enable --now ${f}
+  systemctl restart ${f}
+  sleep 3
+done
+
+
+
+dnf install -y https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm
+dnf install -y drbd9x-utils kmod-drbd9x
+systemctl disable drbd
+echo drbd | sudo tee /etc/modules-load.d/drbd.conf
+
+reboot
+modprobe drbd
+echo 'DONE! DONE! DONE! DONE! DONE! DONE! DONE! DONE!'
+SHELL
+
+
+
+
+
+
+config.vm.provision "shell", inline: <<-SHELL2
+
+
+dnf -y install policycoreutils-python-utils
+semanage permissive -a drbd_t
+# semanage打鍵必須か確認中
+
+# ディスク同期用7788
+firewall-cmd --permanent --zone=public --add-port=7788/tcp
+firewall-cmd --reload
+
+
+
+
+
+cat <<'EOF' > /etc/drbd.d/r0.res
+resource r0 {
+    protocol C;
+
+    device    /dev/drbd0;
+    disk      /dev/vdb;
+    meta-disk internal;
+
+    on node1 {
+        node-id 1;
+        address 172.17.64.101:7788;
+    }
+
+    on node2 {
+        node-id 2;
+        address 172.17.64.102:7788;
+    }
+}
+EOF
+
+
+
+
+
+drbdadm create-md r0
+drbdadm dump r0
+
+drbdadm up r0
+drbdadm status
+
+mkdir -p /nfsdata
+
+if hostname | grep -q '1'; then
+  drbdadm --force primary r0 #1
+  mkfs.xfs /dev/drbd0
+fi
+
+systemctl disable --now corosync
+for f in pcsd pacemaker
+do
+  systemctl enable --now ${f}
+done
+# pacemaker上げると、corosyncも上がる。
+
+for f in pcsd pacemaker corosync
+do
+  systemctl status ${f} | grep -i active
+done
+
+
+
+
+
+
+# クラスタ用 合言葉
+(echo password; echo password) | passwd hacluster
+
+if hostname | grep -q '1'; then
+    (echo password; echo password) | pcs host auth node1 node2 -u hacluster
+
+    # /etc/corosync/corosync.conf が書き変わる
+    pcs cluster setup nfscluster \
+        node1 addr=172.17.64.101 \
+        node2 addr=172.17.64.102 \
+        --force
+
+    # ファイルを手動で作成したため不要と思われる
+
+    pcs cluster start --all
+    pcs cluster enable --all
+
+    pcs status
+    corosync-cfgtool -s
+fi
+
+if hostname | grep -q '1'; then
+
+    ### DRBDリソース登録
+    pcs resource create p_drbd_r0 ocf:linbit:drbd \
+        drbd_resource=r0 \
+        op start interval=0s timeout=240s \
+        op stop interval=0s timeout=100s \
+        op monitor interval=31s timeout=20s role=Unpromoted \
+        op monitor interval=29s timeout=20s role=Promoted
+
+    pcs resource promotable p_drbd_r0 \
+        meta promoted-max=1 \
+        promoted-node-max=1 \
+        clone-max=2 \
+        clone-node-max=1 \
+        notify=true
+
+
+    ### Filesystemリソース登録
+    pcs resource create p_fs_drbd0 ocf:heartbeat:Filesystem \
+        device=/dev/drbd0 \
+        directory=/nfsdata \
+        fstype=xfs \
+        options=noatime,nodiratime \
+        op start interval=0s timeout=60s \
+        op stop interval=0s timeout=60s \
+        op monitor interval=20s timeout=40s
+
+    pcs constraint order \
+        promote p_drbd_r0-clone then start p_fs_drbd0
+
+    pcs constraint colocation add \
+        p_fs_drbd0 with p_drbd_r0-clone \
+        INFINITY with-rsc-role=Promoted
+
+    ### NFSサーバーリソース登録
+    ### NFSエクスポートリソース登録
+    ### VIPリソース登録
+    ### リソース制約・クラスタ設定
+    ### リソース状態確認
+    pcs status
+    drbdadm status r0
+
+
+    ### ファイルシステム確認・ディレクトリ作成
+    df -h /nfsdata
+
+    mkdir -p /nfsdata                    # 1
+    mkdir -p /nfsdata/exports/dir1
+    mkdir -p /nfsdata/nfs_shared_infodir
+
+    chown nobody:nobody /nfsdata/exports/dir1
+fi
+
+systemctl disable --now nfs-server
+
+if hostname | grep -q '1'; then
+
+    ### NFSサーバーリソース登録
+    pcs resource create p_nfsserver ocf:heartbeat:nfsserver \
+        nfs_shared_infodir=/nfsdata/nfs_shared_infodir \
+        nfs_ip=172.17.64.100 \
+        op start interval=0s timeout=40s \
+        op stop interval=0s timeout=20s \
+        op monitor interval=10s timeout=20s
+
+    pcs constraint colocation add \
+        p_nfsserver with p_fs_drbd0 INFINITY
+
+    pcs constraint order \
+        p_fs_drbd0 then p_nfsserver
+
+
+    ### NFSエクスポートリソース登録
+    pcs resource create p_exportfs_dir1 ocf:heartbeat:exportfs \
+        clientspec=172.17.64.0/24 \
+        directory=/nfsdata/exports/dir1 \
+        fsid=1 \
+        unlock_on_stop=1 \
+        options=rw,sync \
+        op start interval=0s timeout=40s \
+        op stop interval=0s timeout=120s \
+        op monitor interval=10s timeout=20s
+
+    pcs constraint order \
+        p_nfsserver then p_exportfs_dir1
+
+    pcs constraint colocation add \
+        p_exportfs_dir1 with p_nfsserver INFINITY
+
+
+    ### VIPリソース登録
+    pcs resource create p_virtip_dir1 ocf:heartbeat:IPaddr2 \
+        ip=172.17.64.100 \
+        cidr_netmask=24 \
+        op monitor interval=20s timeout=20s \
+        op start interval=0s timeout=20s \
+        op stop interval=0s timeout=20s
+
+    pcs constraint order \
+        p_exportfs_dir1 then p_virtip_dir1
+
+    pcs constraint colocation add \
+        p_virtip_dir1 with p_exportfs_dir1 INFINITY
+
+    ### STONITH設定
+    # NFSが動作しないため、検証ではfalseに設定
+    pcs property set stonith-enabled=false
+fi
+
+pcs status
+pcs status --full
+pcs constraint config
+pcs property config
+
+drbdadm status r0
+
+findmnt /nfsdata
+df -h /nfsdata
+exportfs -v
+
+SHELL2
 
 end

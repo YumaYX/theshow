@@ -64,6 +64,8 @@ firewall-cmd --reload
 
 ### Corosync設定
 
+`/etc/corosync/corosync.conf`はホストをnodeidで判断している模様。
+
 ```sh
 dnf install -y dnf-plugins-core
 dnf config-manager --set-enabled highavailability
@@ -98,7 +100,6 @@ quorum {
         to_syslog: yes
     }
 EOF
-# nodeid:で判断しているよう。
 
 for f in pcsd pacemaker
 do
@@ -117,18 +118,16 @@ dnf install -y https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm
 dnf install -y drbd9x-utils kmod-drbd9x
 systemctl disable drbd
 echo drbd | sudo tee /etc/modules-load.d/drbd.conf
-
-modprobe drbd
 ```
 
 ### DRBDの初期設定
 
+ここで、OSをリブートさせる。DRBDのカーネルモジュールは再起動しないと有効化、使用できなかった。
+
 ```sh
 reboot
-#sudo su -
+modprobe drbd
 ```
-
-ここで、OSをリブートさせる。DRBDのカーネルモジュールは再起動しないと有効化、使用できなかった。
 
 ```sh
 dnf -y install policycoreutils-python-utils
@@ -138,7 +137,6 @@ semanage permissive -a drbd_t
 # ディスク同期用7788
 firewall-cmd --permanent --zone=public --add-port=7788/tcp
 firewall-cmd --reload
-
 ```
 
 ### DRBDリソースの作成
@@ -182,20 +180,20 @@ mkdir -p /nfsdata
 
 ```sh
 if hostname | grep -q '1'; then
-  drbdadm --force primary r0 #1
-  mkfs.xfs /dev/drbd0 #1
+    drbdadm --force primary r0 #1
+    mkfs.xfs /dev/drbd0 #1
 fi
 
 systemctl disable --now corosync
 for f in pcsd pacemaker
 do
-  systemctl enable --now ${f}
+    systemctl enable --now ${f}
 done
 # pacemaker上げると、corosyncも上がる。
 
 for f in pcsd pacemaker corosync
 do
-  systemctl status ${f} | grep -i active
+    systemctl status ${f} | grep -i active
 done
 ```
 
@@ -376,6 +374,7 @@ drbdadm --force secondary r0
 ```sh
 # nodeB(2) - 自ノードを強制でプライマリにする
 drbdadm --force primary r0
+```
 
 ```sh
 # nodeA(1)OS停止
@@ -420,6 +419,6 @@ systemctl restart pacemaker
 
 作業中、両方同時にOSが落ちた。
 
-- corosyncのリスタート
-  - `pcs property set no-quorum-policy=ignore`を打鍵した。しないと１台の時止まる可能性がある。
+- corosyncのリスタート`systemctl restart corosync`
+- `pcs property set no-quorum-policy=ignore`を打鍵した。しないと１台の時止まる可能性がある。
 - 綺麗にフェールオーバーするには、`pcs node standby node1`、`pcs node unstandby node1`があって、それを操作することで移動させること。
