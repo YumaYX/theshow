@@ -24,23 +24,10 @@ Vagrant.configure('2') do |config|
   end
 
   config.vm.provision "shell", inline: <<-SHELL
-    ip a | grep 172
 
 #dnf update -y
 
-# /etc/hostsの登録 VIP:100, node1:101, node2:102
-cat <<'EOFHOSTS' >> /etc/hosts
-172.17.64.100 node0
-172.17.64.101 node1
-172.17.64.102 node2
-EOFHOSTS
-
-# 時刻同期設定
-dnf install -y chrony
-systemctl enable --now chronyd
-
-
-echo done!done!done!done!done!done!done!done!done!
+echo 'DONE! DONE! DONE! DONE! DONE! DONE! DONE! DONE!'
   SHELL
 
 
