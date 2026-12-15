@@ -35,6 +35,8 @@ title: "Goal"
 - STONITH
     - BMC
     - fence_virsh
+- 既存サービスの設定ファイルを利用した冗長化
+    - できること/できないこと
 
 # Environment
 
