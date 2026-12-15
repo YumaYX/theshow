@@ -141,7 +141,7 @@ xc3028-firmware.noarch                                  0.0-1.el9.elrepo        
 ```sh
 dnf config-manager --set-enabled highavailability
 ```
-
+```
 [root@localhost ~]# dnf list available --repo=highavailability
 Last metadata expiration check: 0:02:20 ago on Mon 14 Dec 2026 01:46:03 PM UTC.
 Available Packages
