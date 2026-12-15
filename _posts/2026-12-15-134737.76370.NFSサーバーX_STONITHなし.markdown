@@ -224,7 +224,6 @@ fi
 
 ```sh
 if hostname | grep -q '1'; then
-
     ### DRBDリソース登録
     pcs resource create p_drbd_r0 ocf:linbit:drbd \
         drbd_resource=r0 \
@@ -266,14 +265,6 @@ if hostname | grep -q '1'; then
     pcs status
     drbdadm status r0
 
-    ### ファイルシステム確認・ディレクトリ作成
-    df -h /nfsdata
-
-    mkdir -pv /nfsdata
-    mkdir -pv /nfsdata/exports/dir1
-    mkdir -pv /nfsdata/nfs_shared_infodir
-
-    chown nobody:nobody /nfsdata/exports/dir1
 fi
 
 systemctl disable --now nfs-server
@@ -330,7 +321,20 @@ if hostname | grep -q '1'; then
     ### STONITH設定
     # NFSが動作しないため、検証ではfalseに設定
     pcs property set stonith-enabled=false
+
+
+    ### ファイルシステム確認・ディレクトリ作成
+    df -h /nfsdata
+
+    mkdir -pv /nfsdata
+    mkdir -pv /nfsdata/exports/dir1
+    mkdir -pv /nfsdata/nfs_shared_infodir
+
+    chown nobody:nobody /nfsdata/exports/dir1
 fi
+
+
+
 
 pcs resource cleanup p_exportfs_dir1
 pcs resource cleanup p_virtip_dir1
