@@ -6,7 +6,6 @@ title: "NFSサーバー X STONITHなし"
 
 編集中
 
-
 1. OS・クラスタ基盤の準備
   1. OS基本設定
   1. HAクラスタパッケージのインストール
@@ -24,13 +23,6 @@ title: "NFSサーバー X STONITHなし"
   1. NFSエクスポートリソース登録
   1. VIPリソース登録
   1. リソース制約・クラスタ設定
-1. 構築結果の確認・動作検証
-  1. クラスタ状態確認
-  1. DRBD状態確認
-  1. ファイルシステム確認
-  1. NFSエクスポート確認
-  1. フェイルオーバー確認
-
 
 ## OS・クラスタ基盤の準備
 
@@ -166,7 +158,11 @@ resource r0 {
     }
 }
 EOF
+```
 
+### 初期Primary化・ファイルシステム作成
+
+```sh
 drbdadm create-md r0
 drbdadm dump r0
 
@@ -174,6 +170,12 @@ drbdadm up r0
 drbdadm status
 
 mkdir -p /nfsdata
+```
+
+## PacemakerによるHA制御の構築
+### クラスタ認証・起動
+
+```sh
 if hostname | grep -q '1'; then
   drbdadm --force primary r0 #1
   mkfs.xfs /dev/drbd0 #1
@@ -184,8 +186,6 @@ for f in pcsd pacemaker
 do
   systemctl enable --now ${f}
 done
-
-
 # pacemaker上げると、corosyncも上がる。
 
 for f in pcsd pacemaker corosync
@@ -193,8 +193,6 @@ do
   systemctl status ${f} | grep -i active
 done
 ```
-
-### 初期Primary化・ファイルシステム作成
 
 
 ```sh
@@ -210,15 +208,17 @@ if hostname | grep -q '1'; then
 
   pcs cluster start --all
   pcs cluster enable --all
-fi
-```sh
 
-pcs status
+  pcs status
 corosync-cfgtool -s
+fi
+```
 
 
+```sh
 if hostname | grep -q '1'; then
 
+### DRBDリソース登録
 pcs resource create p_drbd_r0 ocf:linbit:drbd \
   drbd_resource=r0 \
   op start interval=0s timeout=240s \
@@ -233,6 +233,8 @@ pcs resource promotable p_drbd_r0 \
   clone-node-max=1 \
   notify=true
 
+
+### Filesystemリソース登録
 pcs resource create p_fs_drbd0 ocf:heartbeat:Filesystem \
   device=/dev/drbd0 \
   directory=/nfsdata \
@@ -252,18 +254,21 @@ pcs constraint colocation add \
   pcs status
   drbdadm status r0
 
+### NFSサーバーリソース登録
+### NFSエクスポートリソース登録
+
   df -h /nfsdata
-    mkdir -p /nfsdata #1
+  mkdir -p /nfsdata #1
   mkdir -p /nfsdata/exports/dir1
   mkdir -p /nfsdata/nfs_shared_infodir
-
-chown nobody:nobody /nfsdata/exports/dir1
+  chown nobody:nobody /nfsdata/exports/dir1
 fi
 
 systemctl disable --now nfs-server
 
 if hostname | grep -q '1'; then
 
+### VIPリソース登録
 pcs resource create p_nfsserver ocf:heartbeat:nfsserver \
   nfs_shared_infodir=/nfsdata/nfs_shared_infodir \
   nfs_ip=172.17.64.100 \
@@ -277,7 +282,7 @@ pcs constraint colocation add \
 pcs constraint order \
   p_fs_drbd0 then p_nfsserver
 
-
+### リソース制約・クラスタ設定
 pcs resource create p_exportfs_dir1 ocf:heartbeat:exportfs \
   clientspec=172.17.64.0/24 \
   directory=/nfsdata/exports/dir1 \
@@ -334,24 +339,13 @@ drbdadm status r0
 findmnt /nfsdata
 df -h /nfsdata
 exportfs -v
-
-
 ```
 
 ---
-失敗状態を解除
 
-```sh
-pcs resource cleanup p_exportfs_dir1
-pcs resource cleanup p_virtip_dir1
-pcs resource cleanup p_drbd_r0
-```
-
+## 動作した状態の確認結果
 
 ```
-[root@node1 dir1]# 
-[root@node1 dir1]# 
-[root@node1 dir1]# 
 [root@node1 dir1]# pcs status --full
 Cluster name: nfscluster
 Cluster Summary:
@@ -400,11 +394,6 @@ Daemon Status:
   pcsd: active/enabled
 [root@node1 dir1]# 
 
-
-
-
-[root@node1 dir1]# 
-[root@node1 dir1]# 
 [root@node1 dir1]# drbdadm status r0
 r0 role:Primary
   disk:UpToDate open:yes
@@ -412,13 +401,9 @@ r0 role:Primary
     peer-disk:UpToDate
 
 [root@node1 dir1]# 
-
 ```
 
 ```
-
-
-[root@node2 dir1]# 
 [root@node2 dir1]# pcs status --full
 Cluster name: nfscluster
 Cluster Summary:
@@ -468,7 +453,6 @@ Daemon Status:
 [root@node2 dir1]# 
 
 
-
 [root@node2 dir1]# drbdadm status r0
 r0 role:Secondary
   disk:UpToDate open:no
@@ -476,28 +460,36 @@ r0 role:Secondary
     peer-disk:UpToDate
 
 [root@node2 dir1]# 
-
 ```
 
+## クライアント：マウント
 
 ```sh
 mount -t nfs -o vers=4.1 172.17.64.100:/ /mnt/nfs
-# node2に同期されていないくても通常動作らしい。
-
-# node1からnode2へのDRBD複製は正常と判断できます。
 ```
+
+この時点で、ファイルがnode2に同期されていないくても通常動作らしい。
 
 ---
 
-```sh
-#1
-drbdadm --force secondary r0
+## 手動フェイルオーバーを検証
 
-#2
+```sh
+# nodeA(1) - 自ノードを強制でセカンダリにする
+drbdadm --force secondary r0
+```
+
+```sh
+# nodeB(2) - 自ノードを強制でプライマリにする
 drbdadm --force primary r0
 
-#1停止
+```sh
+# nodeA(1)OS停止
+shutdown -h 0
+```
 
+```sh
+# nodeB(2)
 pcs status
 drbdadm status r0
 
@@ -507,14 +499,34 @@ do
 done
 ```
 
-- 切り替わりのタイミングがイマイチ不明。→m1 prime,m2 vip mount,m1 haltで、m2に自動でファイルは転送（同期）された。
-- 現在のVagrantfileはprovision（confファイルの上書きが発生してしまう）しない方がいい。
-  ```sh
-  drbdadm up r0
-  drbdadm status
-  ```
-- 両方同時に落ちた場合が考えられる。
+以下を行った。
+
+1. node1 Primary
+1. node2からVIPのNFSをマウント
+1. node1をシャットダウン
+1. node2に自動でファイルは転送（同期）された。
+
+※現在のVagrantfileはprovision（confファイルの上書きが発生してしまう）しない方がいい。
+
+## 再認識（失敗状態を解除）
+
+```sh
+drbdadm up r0
+drbdadm status
+
+pcs resource cleanup p_exportfs_dir1
+pcs resource cleanup p_virtip_dir1
+pcs resource cleanup p_drbd_r0
+pcs status --full
+
+systemctl restart corosync
+systemctl restart pacemaker
+
+# 等々のコマンドで復旧させる。
+```
+
+作業中、両方同時にOSが落ちた。
+
 - corosyncのリスタート
-- `pcs property set no-quorum-policy=ignore`にしないと１台の時止まる可能性がある。
-- `pcs node standby node1`
-- `pcs node unstandby node1`があって、勝手にはstanbyにならない。
+  - `pcs property set no-quorum-policy=ignore`を打鍵した。しないと１台の時止まる可能性がある。
+- 綺麗にフェールオーバーするには、`pcs node standby node1`、`pcs node unstandby node1`があって、それを操作することで移動させること。
