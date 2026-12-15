@@ -5,6 +5,7 @@ title: "NFSサーバー X STONITHなし"
 ---
 
 AlmaLinux 9の2ノード構成で、DRBD・Pacemaker・Corosyncを使ったNFS冗長化クラスタを構築し、フェイルオーバーとNFS共有の動作確認した。
+STONITHは、なし設定のため、この手順は本番環境では使用できない。何事も自己責任である。
 
 ## ソフトバージョン
 
@@ -426,7 +427,9 @@ done
 
 ※現在のVagrantfileはprovision（confファイルの上書きが発生してしまう）しない方がいい。
 
-## 再認識（失敗状態を解除）
+## トラブルシューティング
+
+再認識させる方法（失敗状態を解除）など
 
 ```sh
 drbdadm up r0
