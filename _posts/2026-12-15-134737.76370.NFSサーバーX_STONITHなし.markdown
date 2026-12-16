@@ -45,7 +45,7 @@ DRBDADM_VERSION=9.36.1
 ```sh
 dnf update -y
 
-# /etc/hosts に登録（VIP:100, node1:101, node2:102）
+# /etc/hosts に登録（VIP用 node0:100, node1:101, node2:102）
 cat <<'EOFHOSTS' >> /etc/hosts
 172.17.64.100 node0
 172.17.64.101 node1
@@ -162,7 +162,7 @@ modprobe drbd
 dnf -y install policycoreutils-python-utils
 semanage permissive -a drbd_t
 
-# ディスク同期用7788
+# DRBDのディスク同期用ポート（7788/tcp）を開放
 firewall-cmd --permanent --zone=public --add-port=7788/tcp
 firewall-cmd --reload
 ```
@@ -202,7 +202,7 @@ DRBD（Distributed Replicated Block Device）を初期化し、起動する。
 drbdadm create-md r0
 drbdadm dump r0
 
-# DRBDリソースr0を起動する:接続/同期
+# DRBDリソースr0を起動（接続・同期を開始）
 drbdadm up r0
 drbdadm status
 
@@ -216,8 +216,8 @@ Pacemakerの起動に連動してCorosyncも起動するため、ここでは`pc
 
 ```sh
 if hostname | grep -q '1'; then
-    drbdadm --force primary r0 #1
-    mkfs.xfs /dev/drbd0 #1
+    drbdadm --force primary r0 # node1でのみ実行
+    mkfs.xfs /dev/drbd0 # node1でのみ実行
 fi
 
 systemctl disable --now corosync
@@ -247,7 +247,7 @@ if hostname | grep -q '1'; then
         node2 addr=172.17.64.102 \
         --force
 
-    # 手動で作成済みのため不要な場合がある
+    # 設定ファイルを手動で作成済みの場合は、上記setupは不要なことがある
 
     pcs cluster start --all
     pcs cluster enable --all
@@ -408,7 +408,7 @@ find /mnt/nfs
 NFSサーバー側の実ファイルシステムも確認する。
 
 ```sh
-# node1/2
+# node1/2 で確認
 find /nfsdata
 ```
 

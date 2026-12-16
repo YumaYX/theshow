@@ -1,10 +1,10 @@
 ---
 layout: post
 category: uncategorized
-title: "NFSサーバー X STONITHなし状態"
+title: "NFSサーバー構築 - STONITHなし構成の動作確認結果"
 ---
 
-## 動作した状態の確認結果
+## 動作確認時の状態
 
 ```
 [root@node1 dir1]# pcs status --full
