@@ -212,7 +212,7 @@ mkdir -p /nfsdata
 ## PacemakerによるHA制御の構築
 ### クラスタ認証・起動
 
-Pacemakerの起動に連動してCorosyncも起動するため、ここでは`pcsd`と`pacemaker`の有効化・起動を中心に行う。
+初回Primary化とファイルシステム作成はnode1でのみ実行する。クラスタ起動は後続の`pcs cluster start --all`で行うため、ここでは`pcsd`と`pacemaker`を有効化して状態を確認する。
 
 ```sh
 if hostname | grep -q '1'; then
@@ -241,13 +241,11 @@ done
 if hostname | grep -q '1'; then
     (echo password; echo password) | pcs host auth node1 node2 -u hacluster
 
-    # /etc/corosync/corosync.conf が更新される
+    # クラスタ設定を作成（--force 指定時は既存の corosync 設定を上書きする）
     pcs cluster setup nfscluster \
         node1 addr=172.17.64.101 \
         node2 addr=172.17.64.102 \
         --force
-
-    # 設定ファイルを手動で作成済みの場合は、上記setupは不要なことがある
 
     pcs cluster start --all
     pcs cluster enable --all
@@ -259,7 +257,7 @@ fi
 
 ```sh
 if hostname | grep -q '1'; then
-    ### DRBDリソース登録
+    # DRBDリソースを登録（Promoted/Unpromoted をPacemakerで管理）
     pcs resource create p_drbd_r0 ocf:linbit:drbd \
         drbd_resource=r0 \
         op start interval=0s timeout=240s \
@@ -274,7 +272,7 @@ if hostname | grep -q '1'; then
         clone-node-max=1 \
         notify=true
 
-    ### Filesystemリソース登録
+    # DRBD上のファイルシステムをマウントするリソースを登録
     pcs resource create p_fs_drbd0 ocf:heartbeat:Filesystem \
         device=/dev/drbd0 \
         directory=/nfsdata \
@@ -290,18 +288,13 @@ if hostname | grep -q '1'; then
     pcs constraint colocation add \
         p_fs_drbd0 with p_drbd_r0-clone \
         INFINITY with-rsc-role=Promoted
-
-    ### NFSサーバーリソース登録
-    ### NFSエクスポートリソース登録
-    ### VIPリソース登録
-    ### リソース制約・クラスタ設定
 fi
 
 systemctl disable --now nfs-server
 
 if hostname | grep -q '1'; then
 
-    ### NFSサーバーリソース登録
+    # NFSサーバーリソースを作成
     pcs resource create p_nfsserver ocf:heartbeat:nfsserver \
         nfs_shared_infodir=/nfsdata/nfs_shared_infodir \
         nfs_ip=172.17.64.100 \
@@ -309,6 +302,7 @@ if hostname | grep -q '1'; then
         op stop interval=0s timeout=20s \
         op monitor interval=10s timeout=20s
 
+    # NFSサーバーを /nfsdata のマウント後に起動
     pcs constraint colocation add \
         p_nfsserver with p_fs_drbd0 INFINITY
 
@@ -316,7 +310,7 @@ if hostname | grep -q '1'; then
         p_fs_drbd0 then p_nfsserver
 
 
-    ### NFSエクスポートリソース登録
+    # NFSエクスポートを作成
     pcs resource create p_exportfs_dir1 ocf:heartbeat:exportfs \
         clientspec=172.17.64.0/24 \
         directory=/nfsdata/exports/dir1 \
@@ -327,6 +321,7 @@ if hostname | grep -q '1'; then
         op stop interval=0s timeout=120s \
         op monitor interval=10s timeout=20s
 
+    # NFSサーバー起動後にエクスポートを公開
     pcs constraint order \
         p_nfsserver then p_exportfs_dir1
 
@@ -334,7 +329,7 @@ if hostname | grep -q '1'; then
         p_exportfs_dir1 with p_nfsserver INFINITY
 
 
-    ### VIPリソース登録
+    # VIPリソースを作成
     pcs resource create p_virtip_dir1 ocf:heartbeat:IPaddr2 \
         ip=172.17.64.100 \
         cidr_netmask=24 \
@@ -342,18 +337,17 @@ if hostname | grep -q '1'; then
         op start interval=0s timeout=20s \
         op stop interval=0s timeout=20s
 
+    # エクスポート公開後にVIPを割り当て
     pcs constraint order \
         p_exportfs_dir1 then p_virtip_dir1
 
     pcs constraint colocation add \
         p_virtip_dir1 with p_exportfs_dir1 INFINITY
 
-    ### STONITH設定
-    # 検証環境ではSTONITHを無効化
+    # STONITHを無効化（検証環境向け）
     pcs property set stonith-enabled=false
 
-    ### ファイルシステム確認・ディレクトリ作成
-    # 重要：Filesystemのマウント完了を待つ
+    # Filesystemのマウント完了を待って共有用ディレクトリを作成
     for i in {1..30}; do
         if findmnt -M /nfsdata >/dev/null; then
             break
@@ -418,6 +412,8 @@ find /nfsdata
 
 ## 手動フェイルオーバーの検証
 
+DRBDのロールを手動で切り替えた後、node1停止時の状態を確認する。
+
 ```sh
 # nodeA(1) - 自ノードを強制的にSecondaryへ降格
 drbdadm --force secondary r0
@@ -434,7 +430,7 @@ shutdown -h 0
 ```
 
 ```sh
-# nodeB(2)
+# nodeB(2) - クラスタ/DRBDの状態を確認
 pcs status
 drbdadm status r0
 
@@ -446,10 +442,9 @@ done
 
 確認した内容は以下のとおり。
 
-1. node1をPrimaryにする
-1. node2からVIP経由でNFSをマウントする
-1. node1をシャットダウンする
-1. node2側でデータが参照できることを確認する
+1. node1をSecondaryへ降格し、node2をPrimaryへ昇格する
+1. node1を停止する
+1. node2側でクラスタとDRBDの状態を確認する
 
 ※現在のVagrantfileは、provision実行時に設定ファイルを上書きする可能性があるため、再実行時は注意する。
 
