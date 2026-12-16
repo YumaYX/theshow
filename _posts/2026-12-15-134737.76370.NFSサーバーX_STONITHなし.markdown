@@ -4,8 +4,8 @@ category: uncategorized
 title: "NFSサーバー構築 - DRBD・Pacemaker・Corosync/STONITHなし"
 ---
 
-AlmaLinux 9の2ノード構成で、DRBD・Pacemaker・Corosyncを使ったNFS冗長化クラスタを構築し、フェイルオーバーとNFS共有の動作確認した。
-STONITHは、なし設定のため、この手順は本番環境では使用できない。何事も自己責任である。
+AlmaLinux 9の2ノード構成で、DRBD・Pacemaker・Corosyncを使ったNFS冗長化クラスタを構築し、フェイルオーバーとNFS共有の動作を確認した。
+STONITHを無効にしているため、この手順は本番環境では使用できない。検証用の手順として、利用は自己責任で行うこと。
 
 ## ソフトバージョン
 
@@ -45,24 +45,24 @@ DRBDADM_VERSION=9.36.1
 ```sh
 dnf update -y
 
-# /etc/hostsの登録 VIP:100, node1:101, node2:102
+# /etc/hosts に登録（VIP:100, node1:101, node2:102）
 cat <<'EOFHOSTS' >> /etc/hosts
 172.17.64.100 node0
 172.17.64.101 node1
 172.17.64.102 node2
 EOFHOSTS
 
-# 時刻同期設定
+# 時刻同期を設定
 dnf install -y chrony
 systemctl enable --now chronyd
 ```
 
 ### HAクラスタパッケージのインストール
 
-今回の構成では、NFSサーバーはsystemctlで管理するのではなく、Pacemakerより、コントロールする。そのため、システムによる自動起動はオフにする。
+今回の構成では、NFSサーバーをsystemctlではなくPacemakerで制御する。そのため、システムによる自動起動は無効にする。
 
 ```sh
-# Firewallの設定 - HA
+# ファイアウォール設定（HA用）
 dnf -y install firewalld
 systemctl enable --now firewalld
 firewall-cmd --permanent --add-service=high-availability
@@ -70,7 +70,7 @@ firewall-cmd --permanent --add-service=high-availability
 firewall-cmd --reload
 firewall-cmd --list-all
 
-# NFS Server
+# NFSサーバー用設定
 dnf -y install nfs-utils rpcbind 
 systemctl disable nfs-server
 firewall-cmd --permanent --zone=public --add-service=nfs
@@ -78,12 +78,12 @@ firewall-cmd --permanent --zone=public --add-port=2049/tcp
 firewall-cmd --reload
 ```
 
-ポート番号2049は、NFS（Network File System）の通信に使用されるポート。NFSv4で使用される。
+ポート番号2049は、NFS（Network File System）の通信に使用されるポートで、NFSv4で使用される。
 
 ### Corosync設定
 
-- `/etc/corosync/corosync.conf`はホストを`nodeid:`で判断している模様。
-- corosync.confは`systemctl restart`した時に読み込まれる。
+- `/etc/corosync/corosync.conf`は`nodeid`などの設定に基づいてノードを識別する。
+- `corosync.conf`は再起動時に読み込まれる。
 
 ```sh
 dnf install -y dnf-plugins-core
@@ -132,7 +132,7 @@ done
 
 ### DRBDのインストール
 
-DRBDをインストールしていく。標準のパッケージレポジトリには含まれないため、ELRepoを使えるようにして、そこからダウンロード、インストールを行う。カーネルモジュールの自動読み込み設定も同時に行う。
+DRBDは標準リポジトリに含まれないため、ELRepoを有効化してインストールする。あわせて、カーネルモジュールの自動読み込みも設定する。
 
 ```sh
 dnf install -y https://www.elrepo.org/elrepo-release-9.el9.elrepo.noarch.rpm
@@ -143,20 +143,20 @@ echo drbd | sudo tee /etc/modules-load.d/drbd.conf
 
 ### DRBDの初期設定
 
-ここで、OSをリブートさせる。DRBDのカーネルモジュールは再起動しないと有効化、使用できなかった。
+ここでOSを再起動する。DRBDのカーネルモジュールは、再起動後でないと有効化できない場合があった。
 
 ```sh
 reboot
 modprobe drbd
 ```
 
-使用できない場合の表示：
+使用できない場合の表示例：
 > [root@localhost ~]# modprobe drbd
 > modprobe: FATAL: Module drbd not found in directory /lib/modules/5.14.0-687.42.1.el9_8.x86_64
 > [root@localhost ~]# 
 
-- semanage打鍵必須 - 打鍵しないと、DRBDが動作しない。最小の許可設定を見つけたい。
-- 次のステップで使用するディスク同期用ポート7788を解放する。
+- `semanage`の設定は必須。未設定だとDRBDが動作しない場合があった（より最小限の許可設定は要検討）。
+- 次の手順で使用するディスク同期用ポート7788を解放する。
 
 ```sh
 dnf -y install policycoreutils-python-utils
@@ -169,7 +169,7 @@ firewall-cmd --reload
 
 ### DRBDリソースの作成
 
-DRBDの設定ファイルを作成する。`on <hostname>`の項目には、名前解決できるホスト名を記載する。
+DRBDの設定ファイルを作成する。`on <hostname>`には、名前解決できるホスト名を指定する。
 
 ```sh
 cat <<'EOF' > /etc/drbd.d/r0.res
@@ -195,7 +195,7 @@ EOF
 
 ### 初期Primary化・ファイルシステム作成
 
-DRBD（Distributed Replicated Block Device）の初期化・起動コマンド。
+DRBD（Distributed Replicated Block Device）を初期化し、起動する。
 
 ```sh
 # DRBDリソースr0のメタデータを作成
@@ -212,7 +212,7 @@ mkdir -p /nfsdata
 ## PacemakerによるHA制御の構築
 ### クラスタ認証・起動
 
-Pacemakerを起動すると、連動してCorosyncも起動する仕様となっていた。そのため、Corosyncを起動させず、pcsdとPacemakerのみを起動する構成としている。
+Pacemakerの起動に連動してCorosyncも起動するため、ここでは`pcsd`と`pacemaker`の有効化・起動を中心に行う。
 
 ```sh
 if hostname | grep -q '1'; then
@@ -232,22 +232,22 @@ do
 done
 ```
 
-同期のためのパスワードを新規発行する。haclusterユーザーのパスワードを設定する。その後、冗長（コントロール）するサーバーに認証を行い、クラスターを動作させる。
+クラスタ通信用に`hacluster`ユーザーのパスワードを設定する。その後、ノード間で認証を行い、クラスタを構成・起動する。
 
 ```sh
-# クラスタ用 合言葉
+# クラスタ用パスワードを設定
 (echo password; echo password) | passwd hacluster
 
 if hostname | grep -q '1'; then
     (echo password; echo password) | pcs host auth node1 node2 -u hacluster
 
-    # /etc/corosync/corosync.conf が書き変わる
+    # /etc/corosync/corosync.conf が更新される
     pcs cluster setup nfscluster \
         node1 addr=172.17.64.101 \
         node2 addr=172.17.64.102 \
         --force
 
-    # ファイルを手動で作成したため不要と思われる
+    # 手動で作成済みのため不要な場合がある
 
     pcs cluster start --all
     pcs cluster enable --all
@@ -349,7 +349,7 @@ if hostname | grep -q '1'; then
         p_virtip_dir1 with p_exportfs_dir1 INFINITY
 
     ### STONITH設定
-    # NFSが動作しないため、検証ではfalseに設定
+    # 検証環境ではSTONITHを無効化
     pcs property set stonith-enabled=false
 
     ### ファイルシステム確認・ディレクトリ作成
@@ -383,20 +383,20 @@ df -h /nfsdata
 exportfs -v
 ```
 
-- NFSマウントの完了を待ってからディレクトリを作成するため、wait処理を入れている。NFSサービスの起動時に /nfsdata がマウントされるため、マウント完了前にディレクトリを作成すると、意図したマウント先にディレクトリが作成されない可能性がある。そのため、マウントの開始・完了を待ち受け、マウントされた状態を確認してから mkdir を実行するようにしている。
-- 登録されている制約（order / colocation）から、以下の順番で起動する。
-    1. DRBD `p_drbd_r0` DRBDリソースを起動し、Promoted（プライマリ）に昇格
-    1. Filesystem `p_fs_drbd0` /dev/drbd0 を /nfsdata にマウント
-    1. NFSサーバー `p_nfsserver` NFSサーバーサービスを起動
-    1. NFSエクスポート `p_exportfs_dir1` /nfsdata/exports/dir1 をNFS共有として公開
-    1. VIP `p_virtip_dir1` 仮想IP 172.17.64.100 を割り当て
-- NFSサーバーを構築したが、需要は限りなく小さいと考えられる。
+- `/nfsdata`のマウント完了を待ってからディレクトリを作成する。マウント前に作成すると、意図した領域ではなく下層のディレクトリに作成される可能性があるため、`findmnt`で確認してから`mkdir`を実行している。
+- 登録した制約（order / colocation）により、起動順は次のとおり。
+    1. DRBD `p_drbd_r0`：DRBDリソースを起動し、Promoted（プライマリ）に昇格
+    1. Filesystem `p_fs_drbd0`：`/dev/drbd0` を `/nfsdata` にマウント
+    1. NFSサーバー `p_nfsserver`：NFSサーバーを起動
+    1. NFSエクスポート `p_exportfs_dir1`：`/nfsdata/exports/dir1` を公開
+    1. VIP `p_virtip_dir1`：仮想IP `172.17.64.100` を割り当て
+- NFSクラスタ自体の需要は多くないが、構成確認の題材として有用だった。
 
 ---
 
 ## クライアント：マウント
 
-マウントした領域にファイルを書き込みを行う。
+クライアント側でNFSをマウントし、書き込みを確認する。
 
 ```sh
 mkdir -p /mnt/nfs
@@ -405,31 +405,31 @@ date > /mnt/nfs/nfsdata/exports/dir1/a
 find /mnt/nfs
 ```
 
-NFSサーバーのサービス側のFSの中身を直接確認する。
+NFSサーバー側の実ファイルシステムも確認する。
 
 ```sh
 # node1/2
 find /nfsdata
 ```
 
-この時点で、ファイルがnode2に同期されていないくても通常動作らしい。
+この時点では、node2上でファイルが見えなくても、フェイルオーバー構成としては正常な場合がある（実体はDRBDの複製先にある）。
 
 ---
 
-## 手動フェイルオーバーを検証
+## 手動フェイルオーバーの検証
 
 ```sh
-# nodeA(1) - 自ノードを強制でセカンダリにする
+# nodeA(1) - 自ノードを強制的にSecondaryへ降格
 drbdadm --force secondary r0
 ```
 
 ```sh
-# nodeB(2) - 自ノードを強制でプライマリにする
+# nodeB(2) - 自ノードを強制的にPrimaryへ昇格
 drbdadm --force primary r0
 ```
 
 ```sh
-# nodeA(1)OS停止
+# nodeA(1) を停止
 shutdown -h 0
 ```
 
@@ -444,18 +444,18 @@ do
 done
 ```
 
-以下を行った。
+確認した内容は以下のとおり。
 
-1. node1 Primary
-1. node2からVIPのNFSをマウント
-1. node1をシャットダウン
-1. node2に自動でファイルは転送（同期）された。
+1. node1をPrimaryにする
+1. node2からVIP経由でNFSをマウントする
+1. node1をシャットダウンする
+1. node2側でデータが参照できることを確認する
 
-※現在のVagrantfileはprovision（confファイルの上書きが発生してしまう）しない方がいい。
+※現在のVagrantfileは、provision実行時に設定ファイルを上書きする可能性があるため、再実行時は注意する。
 
 ## トラブルシューティング
 
-再認識させる方法（失敗状態を解除）など
+リソースの失敗状態を解除して再認識させる際の例。
 
 ```sh
 drbdadm up r0
@@ -468,14 +468,14 @@ pcs status --full
 
 systemctl restart corosync
 systemctl restart pacemaker
-# 等々のコマンドで復旧させる。
+# 必要に応じて上記コマンドで復旧を試みる
 ```
 
-作業中、両方同時にOSが落ちた。
+作業中に両ノードが同時停止した場合のメモ。
 
-- corosyncのリスタート`systemctl restart corosync`
-- `pcs property set no-quorum-policy=ignore`を打鍵した。しないと１台の時止まる可能性がある。
-- 綺麗にフェールオーバーするには、`pcs node standby node1`、`pcs node unstandby node1`があって、それを操作することで移動させること。
+- Corosyncを再起動する（例: `systemctl restart corosync`）
+- 1ノードのみで復旧確認する場合は、`pcs property set no-quorum-policy=ignore`が必要になることがある
+- 計画的に切り替える場合は、`pcs node standby node1` / `pcs node unstandby node1` を使うと制御しやすい
 
 
 ## 参考文献
