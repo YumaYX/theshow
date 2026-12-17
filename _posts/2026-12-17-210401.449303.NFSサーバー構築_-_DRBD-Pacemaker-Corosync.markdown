@@ -12,11 +12,25 @@ node2(VM)に異常が発生したときに、 node1(VM):検知、ssh -> KVMホ�
 
 おもしろい。
 
+## KVMホストを通す理由
+
+フェンシングとしてSTONITHを実行する場合は、不具合が発生したノードを確実に落とすことが求められる。SSH経由で、相手ノードにシャットダウンシグナルを送ることも考えられる。しかし、STONITHの対象となるノードは不安定なため、STONITHの対象となることから、SSH経由でコマンド打鍵が確実にできるとは限らない。そのため、OSの外にある機能より、対象のシグナルを落とすことが求められる。
+
+物理ノードの場合、BMC（Baseboard Management Controller）と呼ばれるOSとは独立して遠隔管理するための管理コントローラーを経由して、障害ノードの電源を強制的にOFFにする。
+
+本稿ではKVMを用いて、仮想マシンを構築している。このような環境では、KVMホストの操作を経由して、障害ノードを停止するアプローチが取られる。正常node->KVMホスト->障害ノードの形で、障害ノードの停止を行う。
+
+スプリットブレインを防ぐことにより、データの完全性を担保するように、フェンシング機能が必要となる。本稿では、スプリットブレインを防ぐ一つの方法として、`fence_virsh`を用いたSTONITHの検証を行なった。
+
 ## KVMのホスト設定
 
 KVMのホストにて、KVM操作用のユーザーを作成する。
 
 ### fenceuserの作成
+
+Vagrantで、マシンを作成した場合、qemu:///systemにマシンが作成される。rootで、virsh listコマンドを叩いた時に表示されるため、ノードから発行されるコマンドもsudoを含むroot権限で、実行される必要がある。そこで、fenceuserを設け、sudoを使えるようにして、VMのSTONITH操作を行う。
+
+VMからKVMホストに向かって、フェンシングの指示を伝える際、SSHを使用する。ここでは鍵ペアを使用して、認証を行い、フェンシングの指示を伝えていく。ここで使用する鍵ペアもこの段階で作成する。秘密鍵は、仮想マシンのホームへ、公開鍵は、fenceuserのauthorized_keysに登録することにより、仮想マシンから、KVMホストへのパスワードなしSSHを可能にする。今回は、検証記事であるため、ノード１、ノード２の鍵ペアは同じものを使用する。本番環境での構築は、環境のコストに見合った方法で構築してほしい。ログインに関する鍵ペアの話題はここでは扱わない。
 
 ```sh
 # making user
@@ -24,10 +38,6 @@ sudo groupadd -g 1234 fencegroup
 sudo useradd -m -u 1234 fenceuser -g fencegroup
 sudo usermod -aG libvirt fenceuser
 id fenceuser
-
-# sudo
-echo 'fenceuser ALL=(ALL) NOPASSWD: /usr/bin/virsh *'\
-  | sudo tee /etc/sudoers.d/fenceuser
 
 # gen key pairs
 sudo install -o fenceuser -g fencegroup -m 0700 -d /home/fenceuser/.ssh
@@ -48,9 +58,18 @@ sudo chown user:user fence_id_ed25519
 chmod 400 fence_id_ed25519
 ```
 
+fencuserがroot権限でvirshコマンドを実行できるようにsudoの設定も行う。ノードの強制終了のため、destroyが必須となるが、virshコマンドで他のサブコマンドを使用することがあるので、destroyのみだけではなく、virshコマンドをsudoできるように設定している。
+
+```sh
+# sudo
+echo 'fenceuser ALL=(ALL) NOPASSWD: /usr/bin/virsh *'\
+  | sudo tee /etc/sudoers.d/fenceuser
+```
+
 ### Firewall設定
 
 VMからのSSHを受け入れるために、ファイアウォールの穴あけを行う。インターフェースが`virbr0`ブリッジで、zoneがpublicではないので、KVMのブリッジにファイアウォールを適用する。
+publicに適用しただけで、疎通できないとハマる可能性があるポイントのため、ファイアウォールの適用範囲、対象範囲は改めて注意をする必要がある。
 
 ```sh
 sudo firewall-cmd --permanent --new-zone=virtual
@@ -63,16 +82,16 @@ sudo firewall-cmd --list-all --zone=virtual
 
 ## STONITH設定
 
-ここから、NFSサーバー（VM）に対して、設定する。
+ここから、NFSサーバー（VM）に対して、設定を行なっていく。
+
+libvirt で管理されている仮想マシン（VM）の電源制御（STONITH / フェンシング）を行うためのエージェント`fence_virsh`を含む`fence-agents-virsh`をインストールする。
 
 ```sh
 dnf install -y fence-agents-virsh
 pcs stonith describe fence_virsh
 ```
 
-ユーザーを作成する。行儀よく、ssh元ホストにも、ユーザーを作成する。
-
-- KVMのホストアドレスは、`172.17.64.1`
+次に、ユーザーを作成する。SSH元ホストにも、行儀よく、ユーザーを作成する。KVMのホストアドレスは、`172.17.64.1`として、設定していく。
 
 ```sh
 sudo groupadd -g 1234 fencegroup
@@ -99,9 +118,11 @@ ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 'ip a'
 ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 "sudo -n virsh list --all"
 ```
 
+pacemaker、fence_virsh経由で、KVMのホストのfenceuserにSSHをする場合、SSH元のrootのホームのconfig(/root/.ssh/config)が使用されることが分かった。そのため、ここで実際にはSSH元のホストに、fenceuserを作成する必要がないことがわかる。fence_virshのリソースに`StrictHostKeyChecking=no`にの設定を入れたかったが、fence_virshには、無いようである。
+
 ## node1にて
 
-フェンスのリソースを作成する。異常や停止が検知した時に、対してどの鍵を使って、どのKVMのマシンに対して、何をするのかを登録する。
+フェンシングのリソースを作成する。異常や停止が検知した時に、対してどの鍵を使って、どのKVMのマシンに対して、何をするのかを登録する。
 
 ```sh
 pcs stonith create fence-node1 fence_virsh \
@@ -128,12 +149,12 @@ pcs stonith create fence-node2 fence_virsh \
   pcmk_host_list=node2 \
   pcmk_reboot_action=off
 
-# 自身をフェンシングしない制約
+# 自身をフェンシングしない制約を設定する。
 pcs constraint location fence-node1 avoids node1
 pcs constraint location fence-node2 avoids node2
 ```
 
-STONITHが無効であるため、有効化する。
+ここまで、STONITHが無効状態であるため、有効状態にする。node1/2どちらでも打鍵可能。
 
 ```sh
 pcs property set stonith-enabled=true
@@ -150,6 +171,8 @@ pcs stonith fence node2
 # node2 stops node1
 pcs stonith fence node1
 ```
+
+この打鍵により、node1, node2がダウンすることが確認できた。
 
 ## 　復旧
 
