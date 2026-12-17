@@ -1,0 +1,198 @@
+---
+layout: post
+category: uncategorized
+title: "NFSサーバー構築 - DRBD・Pacemaker・Corosync"
+---
+
+AlmaLinux9にて、NFSサーバーの冗長・構築をする。DRBD・Pacemaker・Corosyncを使う。STONITHフェンシングを設定する。KVM上にVMを動作させているため、フェンシングは`fence_virsh`を使う。
+
+[NFSサーバー構築 - DRBD・Pacemaker・Corosync/STONITHなし](https://yumayx.github.io/theshow/uncategorized/2026/12/15/134737.76370.NFS%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BCX_STONITH%E3%81%AA%E3%81%97.html)の続き。冗長化されたNFSサーバー（STONITHなし）を構築した上で、以下の手順を踏み、フェンシング機能を実装する。
+
+## KVMのホスト設定
+
+KVMのホストにて、KVM操作用のユーザーを作成する。
+
+### fenceuserの作成
+
+```sh
+# making user
+sudo groupadd -g 1234 fencegroup
+sudo useradd -m -u 1234 fenceuser -g fencegroup
+sudo usermod -aG libvirt fenceuser
+id fenceuser
+
+# sudo
+echo 'fenceuser ALL=(ALL) NOPASSWD: /usr/bin/virsh *'\
+  | sudo tee /etc/sudoers.d/fenceuser
+
+# gen key pairs
+sudo install -o fenceuser -g fencegroup -m 0700 -d /home/fenceuser/.ssh
+sudo ssh-keygen -t ed25519 -f /home/fenceuser/.ssh/fence_id_ed25519 -N ""
+
+# key setting
+sudo cp /home/fenceuser/.ssh/fence_id_ed25519.pub /home/fenceuser/.ssh/authorized_keys
+sudo chmod 600 /home/fenceuser/.ssh/authorized_keys
+sudo chown fenceuser:fencegroup /home/fenceuser/.ssh/authorized_keys
+
+sudo chmod 600 /home/fenceuser/.ssh/fence_id_ed25519
+
+sudo chown fenceuser:fencegroup /home/fenceuser/.ssh/fence_id_ed25519
+sudo chown fenceuser:fencegroup /home/fenceuser/.ssh/fence_id_ed25519.pub
+
+sudo cp -v /home/fenceuser/.ssh/fence_id_ed25519 .
+sudo chown user:user fence_id_ed25519
+chmod 400 fence_id_ed25519
+```
+
+### Firewall設定
+
+VMからのSSHを受け入れるために、ファイアウォールの穴あけを行う。インターフェースが`virbr0`ブリッジで、zoneがpublicではないので、KVMのブリッジにファイアウォールを適用する。
+
+```sh
+sudo firewall-cmd --permanent --new-zone=virtual
+sudo firewall-cmd --permanent --zone=virtual --add-interface=virbr0
+sudo firewall-cmd --permanent --zone=virtual --add-service=ssh
+
+sudo firewall-cmd --reload
+sudo firewall-cmd --list-all --zone=virtual
+```
+
+## STONITH設定
+
+ここから、NFSサーバー（VM）に対して、設定する。
+
+```sh
+dnf install -y fence-agents-virsh
+pcs stonith describe fence_virsh
+```
+
+ユーザーを作成する。行儀よく、ssh元ホストにも、ユーザーを作成する。
+
+```sh
+sudo groupadd -g 1234 fencegroup
+sudo useradd -m -u 1234 fenceuser -g fencegroup
+id fenceuser
+
+# private key
+sudo install -o fenceuser -g fencegroup -m 0700 -d /home/fenceuser/.ssh
+
+sudo cp -v /vagrant/fence_id_ed25519 /home/fenceuser/.ssh
+
+# key setting
+sudo chmod 400 /home/fenceuser/.ssh/fence_id_ed25519
+sudo chown fenceuser:fencegroup /home/fenceuser/.ssh/fence_id_ed25519
+
+cat <<'EOF' | sudo tee /root/.ssh/config
+Host 172.17.64.1
+    StrictHostKeyChecking no
+    UserKnownHostsFile /dev/null
+EOF
+
+## ssh確認
+ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 'ip a'
+ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 "sudo -n virsh list --all"
+```
+
+## node1にて
+
+フェンスのリソースを作成する。異常や停止が検知した時に、対してどの鍵を使って、どのKVMのマシンに対して、何をするのかを登録する。
+
+```sh
+pcs stonith create fence-node1 fence_virsh \
+  ip=172.17.64.1 \
+  username=fenceuser \
+  identity_file=/home/fenceuser/.ssh/fence_id_ed25519 \
+  plug=nfs_m1 \
+  ssh=true \
+  use_sudo=true \
+  pcmk_host_list=node1 \
+  pcmk_reboot_action=off
+
+# ip             -> virshを実行するlibvirtホストのIP
+# plug           -> virshで停止するVM名
+# pcmk_host_list -> Pacemaker上の停止対象ノード名
+
+pcs stonith create fence-node2 fence_virsh \
+  ip=172.17.64.1 \
+  username=fenceuser \
+  identity_file=/home/fenceuser/.ssh/fence_id_ed25519 \
+  plug=nfs_m2 \
+  ssh=true \
+  use_sudo=true \
+  pcmk_host_list=node2 \
+  pcmk_reboot_action=off
+
+# 自身をフェンシングしない制約
+pcs constraint location fence-node1 avoids node1
+pcs constraint location fence-node2 avoids node2
+```
+
+STONITHが無効であるため、有効化する。
+
+```sh
+pcs property set stonith-enabled=true
+```
+
+## 手動で相手を落とす方法
+
+```sh
+# node1 stops node2.
+pcs stonith fence node2
+```
+
+```sh
+# node2 stops node1
+pcs stonith fence node1
+```
+
+## 　復旧
+
+手動fence(1)したあと、node1を起動した（`virsh start nfs_m1`）。
+
+```
+[root@node2 ~]# pcs stonith status
+  * fence-node1 (stonith:fence_virsh):   Stopped
+  * fence-node2 (stonith:fence_virsh):   Started node1
+[root@node2 ~]# 
+```
+
+> STONITHデバイスは通常のリソースと異なり、常時Startedにする必要はありません。
+
+らしい。
+
+戻す場合は、
+
+```sh
+pcs stonith status
+pcs resource cleanup fence-node1
+pcs stonith status
+```
+
+を打鍵する。
+
+```sh
+# ノードを有効化
+pcs node unstandby node1
+
+# ノードがクラスタから停止状態になっている場合
+pcs cluster start node1
+```
+
+## あとかたづけ
+
+```sh
+# @KVM Host
+vagrant destroy -f
+
+rm -fv fence_id_ed25519
+
+sudo userdel -r fenceuser
+sudo firewall-cmd --permanent --delete-zone=virtual
+sudo firewall-cmd --reload
+```
+
+すごいわ。
+
+## 参考文献
+
+- インターネット
