@@ -72,6 +72,8 @@ pcs stonith describe fence_virsh
 
 ユーザーを作成する。行儀よく、ssh元ホストにも、ユーザーを作成する。
 
+- KVMのホストアドレスは、`172.17.64.1`
+
 ```sh
 sudo groupadd -g 1234 fencegroup
 sudo useradd -m -u 1234 fenceuser -g fencegroup
@@ -200,3 +202,4 @@ sudo firewall-cmd --reload
 ## 参考文献
 
 - インターネット
+
