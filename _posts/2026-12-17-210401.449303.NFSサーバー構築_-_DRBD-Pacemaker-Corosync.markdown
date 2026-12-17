@@ -10,6 +10,8 @@ AlmaLinux9にて、NFSサーバーの冗長・構築をする。DRBD・Pacemaker
 
 node2(VM)に異常が発生したときに、 node1(VM):検知、ssh -> KVMホスト:virsh destroy -> node2(VM) のフローで、node2(VM)を停止させる。
 
+おもしろい。
+
 ## KVMのホスト設定
 
 KVMのホストにて、KVM操作用のユーザーを作成する。
