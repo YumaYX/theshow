@@ -162,7 +162,7 @@ modprobe drbd
 > [root@localhost ~]# 
 
 - `semanage`の設定は必須。未設定だとDRBDが動作しない場合があった（より最小限の許可設定は要検討）。
-- 次の手順で使用するディスク同期用ポート7788を解放する。
+- 次の手順で使用するディスク同期用ポート7788を開放する。
 
 ```sh
 dnf -y install policycoreutils-python-utils
