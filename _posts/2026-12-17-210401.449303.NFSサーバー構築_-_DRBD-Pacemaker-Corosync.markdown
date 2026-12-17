@@ -217,6 +217,7 @@ pcs cluster start node1
 
 ```sh
 # @KVM Host
+{
 vagrant destroy -f
 
 rm -fv fence_id_ed25519
@@ -224,6 +225,7 @@ rm -fv fence_id_ed25519
 sudo userdel -r fenceuser
 sudo firewall-cmd --permanent --delete-zone=virtual
 sudo firewall-cmd --reload
+}
 ```
 
 すごいわ。
