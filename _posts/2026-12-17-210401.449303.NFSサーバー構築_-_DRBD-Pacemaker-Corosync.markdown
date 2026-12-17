@@ -8,6 +8,8 @@ AlmaLinux9にて、NFSサーバーの冗長・構築をする。DRBD・Pacemaker
 
 [NFSサーバー構築 - DRBD・Pacemaker・Corosync/STONITHなし](https://yumayx.github.io/theshow/uncategorized/2026/12/15/134737.76370.NFS%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BCX_STONITH%E3%81%AA%E3%81%97.html)の続き。冗長化されたNFSサーバー（STONITHなし）を構築した上で、以下の手順を踏み、フェンシング機能を実装する。
 
+node2(VM)に異常が発生したときに、 node1(VM):検知、ssh -> KVMホスト:virsh destroy -> node2(VM) のフローで、node2(VM)を停止させる。
+
 ## KVMのホスト設定
 
 KVMのホストにて、KVM操作用のユーザーを作成する。
