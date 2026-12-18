@@ -19,6 +19,7 @@ title: "Goal"
 - 済：Firewalld
 - 済：NFSサーバーの冗長
 - Webサーバーの冗長
+    - 通信の暗号化
 - SANの構築
     - SANの共有
     - targetcli
