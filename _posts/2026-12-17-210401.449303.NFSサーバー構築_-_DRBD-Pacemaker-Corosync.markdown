@@ -180,7 +180,7 @@ pcs stonith fence node1
 systemctl kill --signal=SIGKILL corosync
 ```
 
-## 　復旧
+## 復旧
 
 手動fence(1)したあと、node1を起動した（`virsh start nfs_m1`）。
 
@@ -190,10 +190,6 @@ systemctl kill --signal=SIGKILL corosync
   * fence-node2 (stonith:fence_virsh):   Started node1
 [root@node2 ~]# 
 ```
-
-> STONITHデバイスは通常のリソースと異なり、常時Startedにする必要はありません。
-
-らしい。
 
 戻す場合は、
 
