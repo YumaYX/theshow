@@ -58,7 +58,7 @@ sudo chown user:user fence_id_ed25519
 chmod 400 fence_id_ed25519
 ```
 
-fencuserがroot権限でvirshコマンドを実行できるようにsudoの設定も行う。ノードの強制終了のため、destroyが必須となるが、virshコマンドで他のサブコマンドを使用することがあるので、destroyのみだけではなく、virshコマンドをsudoできるように設定している。
+fenceuserがroot権限でvirshコマンドを実行できるようにsudoの設定も行う。ノードの強制終了のため、destroyが必須となるが、virshコマンドで他のサブコマンドを使用することがあるので、destroyのみだけではなく、virshコマンドをsudoできるように設定している。
 
 ```sh
 # sudo
