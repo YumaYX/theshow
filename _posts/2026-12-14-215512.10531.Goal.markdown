@@ -1,7 +1,7 @@
 ---
 layout: post
 category: uncategorized
-title: "Goal"
+title: "目的"
 ---
 
 # Goal

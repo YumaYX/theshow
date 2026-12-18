@@ -1,7 +1,7 @@
 ---
 layout: post
 category: uncategorized
-title: "Terms"
+title: "用語集"
 ---
 
 - pcs:PCS(Pacemaker Configuration Tool) pacemaker/corosyncの制御や設定が可能で、ユーザーはPacemakerベースのクラスタについて作成/表示/変更などを行える
