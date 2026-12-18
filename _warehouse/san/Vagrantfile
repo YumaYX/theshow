@@ -1,0 +1,106 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+Vagrant.configure('2') do |config|
+  config.vm.box = 'almalinux/9'
+
+  config.vm.provider 'libvirt' do |vb|
+    vb.video_type = "virtio"
+    vb.memory = 1024
+    vb.cpus = 2
+  end
+
+  config.vm.define "m1" do |machine|
+    machine.vm.network :private_network, ip: "172.17.64.101"
+    machine.vm.hostname = 'node1'
+  end
+
+  config.vm.provision "shell", inline: <<-SHELL
+
+dnf update -y
+
+# /etc/hostsの登録 VIP:100, node1:101, node2:102
+cat <<'EOFHOSTS' >> /etc/hosts
+172.17.64.100 node0
+172.17.64.101 node1
+172.17.64.102 node2
+EOFHOSTS
+
+# 時刻同期設定
+dnf install -y chrony
+systemctl enable --now chronyd
+
+
+#############################
+# Firewallの設定
+dnf -y install firewalld
+systemctl enable --now firewalld
+firewall-cmd --permanent --add-port=3260/tcp
+firewall-cmd --reload
+
+dnf -y install targetcli
+systemctl enable --now target
+
+# 設定ファイルをバックアップ
+cp -pv /etc/target/saveconfig.json /etc/target/saveconfig.json.bak || true
+
+# ディスクイメージ格納ディレクトリ作成
+mkdir -p /var/lib/iscsi_disks
+
+# ディスクイメージ作成
+targetcli /backstores/fileio create disk01 /var/lib/iscsi_disks/disk01.img 6G
+# iSCSI ターゲット作成
+targetcli /iscsi create iqn.1999-12.com.example:node01.target01
+# LUN 作成
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/luns create /backstores/fileio/disk01
+# ACL 作成
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/acls create iqn.1999-12.com.example:node01.initiator01
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1 set attribute authentication=1
+# CHAP ユーザー名設定
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/acls/iqn.1999-12.com.example:node01.initiator01 set auth userid=username
+# CHAP パスワード設定
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/acls/iqn.1999-12.com.example:node01.initiator01 set auth password=password
+# 設定保存
+targetcli saveconfig
+
+#targetcli
+ss -napt | grep 3260
+
+#############################
+dnf -y install iscsi-initiator-utils
+
+echo "InitiatorName=iqn.1999-12.com.example:node01.initiator01" > /etc/iscsi/initiatorname.iscsi
+
+# backup
+cp -pv /etc/iscsi/iscsid.conf /etc/iscsi/iscsid.conf.bak
+# CHAP 認証を有効化
+sed -i 's/^#node.session.auth.authmethod = CHAP/node.session.auth.authmethod = CHAP/' /etc/iscsi/iscsid.conf
+# CHAP ユーザー名を設定
+sed -i 's/^#node.session.auth.username =.*/node.session.auth.username = username/' /etc/iscsi/iscsid.conf
+# CHAP パスワードを設定
+sed -i 's/^#node.session.auth.password =.*/node.session.auth.password = password/' /etc/iscsi/iscsid.conf
+# ターゲットを Discovery
+iscsiadm -m discovery -t sendtargets -p 172.17.64.101
+
+# Discovery 結果を確認
+iscsiadm -m node -o show
+# ターゲットにログイン
+iscsiadm -m node --login
+# セッションを確認
+iscsiadm -m session -o show
+
+# パーティションを確認
+cat /proc/partitions
+
+sleep 30
+
+parted --script /dev/sda "mklabel gpt"
+parted --script /dev/sda "mkpart primary 0% 100%"
+mkfs.xfs /dev/sda1
+mount /dev/sda1 /mnt
+
+mount | grep sda
+df -h
+
+SHELL
+end

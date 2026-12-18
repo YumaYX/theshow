@@ -12,7 +12,7 @@ title: "Terms"
 - スプリットブレイン:ノード間の通信断絶などにより、複数のノードが互いの状態を正しく把握できず、同時に稼働系（Active）として動いてしまう状態のこと
 - STONITH（Shoot The Other Node In The Head）:HA（高可用性）クラスタにおいて、通信が途絶えたり異常を起こしたりしたノードを強制的に停止・再起動させる「フェンシング」の仕組み。問題のあるノードや同時アクセスによるデータ破損を防止します。フェンシングの一種。
 - BMC:BMC（Baseboard Management Controller）を使ったSTONITH（Shoot The Other Node In The Head）とは、高可用性（HA）クラスタにおいて、応答しなくなった（ハングアップやスプリットブレイン状態の）サーバーを、他の正常なノードから管理コントローラ経由で強制的に電源断・再起動させて切り離す仕組み
-
+- LUN:外部ストレージのデータ読み書きの最小単位となる論理的な識別番号。ここの記憶領域を区別。
 - promoted:Primary昇格状態。Unpromotedはそれ以外。
 
 
@@ -24,3 +24,4 @@ title: "Terms"
 - [Pacemaker〜クラスタソフトウェア〜 \| OSSのデージーネット](https://www.designet.co.jp/ossinfo/ha-cluster/pacemaker/)
 - [Pacemaker クラスタのスプリットブレイン対策 – SRA OSS Tech Blog](https://www.sraoss.co.jp/tech-blog/pacemaker/split-brain/)
 - [STONITHとは \| OSSのデージーネット](https://www.designet.co.jp/faq/term/?id=U1RPTklUSA)
+- [LUN](https://e-words.jp/w/LUN.html)
