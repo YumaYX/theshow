@@ -186,6 +186,11 @@ echo 'include "/etc/nftables/test.nft"' >> /etc/sysconfig/nftables.conf
 systemctl enable --now nftables
 ```
 
+この点については環境依存のため、テストを実施して何が起きるか確認する必要がある。
+
+最後に、stonithを有効化する。
+
+
 ```sh
 pcs property set stonith-enabled=true
 ```
