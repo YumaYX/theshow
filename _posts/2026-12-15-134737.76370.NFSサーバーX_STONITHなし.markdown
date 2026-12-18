@@ -482,4 +482,4 @@ systemctl restart pacemaker
 ## 参考文献
 
 - [PacemakerとDRBDを使ったNFSクラスタの構築 \| DRBD Tech Info](https://blog.drbd.jp/2024/11/nfs-cluster-with-drbd-pacemaker/)
-    - AL9での、drbd、kmod-drbdインストールがうまくいかないため、現状と状況が変わっている可能性がある。
+    - AlmaLinux9での、drbd、kmod-drbdインストールがうまくいかないため、現状と状況が変わっている可能性がある。
