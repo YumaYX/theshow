@@ -4,33 +4,33 @@ category: uncategorized
 title: "NFSサーバー構築 - DRBD・Pacemaker・Corosync"
 ---
 
-AlmaLinux9にて、NFSサーバーの冗長・構築をする。DRBD・Pacemaker・Corosyncを使う。STONITHフェンシングを設定する。KVM上にVMを動作させているため、フェンシングは`fence_virsh`を使う。
+AlmaLinux 9 上に、DRBD・Pacemaker・Corosync を用いた冗長構成の NFS サーバーを構築する。ここではさらに STONITH によるフェンシングを設定する。VM は KVM 上で動作させているため、フェンシングには `fence_virsh` を使う。
 
-[NFSサーバー構築 - DRBD・Pacemaker・Corosync/STONITHなし](https://yumayx.github.io/theshow/uncategorized/2026/12/15/134737.76370.NFS%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BCX_STONITH%E3%81%AA%E3%81%97.html)の続き。冗長化されたNFSサーバー（STONITHなし）を構築した上で、以下の手順を踏み、フェンシング機能を実装する。
+[NFSサーバー構築 - DRBD・Pacemaker・Corosync/STONITHなし](https://yumayx.github.io/theshow/uncategorized/2026/12/15/134737.76370.NFS%E3%82%B5%E3%83%BC%E3%83%90%E3%83%BCX_STONITH%E3%81%AA%E3%81%97.html)の続きである。冗長化された NFS サーバー（STONITH なし）を構築済みである前提で、以下の手順に従ってフェンシング機能を実装する。
 
-node2(VM)に異常が発生したときに、 node1(VM):検知、ssh -> KVMホスト:virsh destroy -> node2(VM) のフローで、node2(VM)を停止させる。
+node2 (VM) に異常が発生した場合、node1 (VM) がそれを検知し、SSH 経由で KVM ホストの `virsh destroy` を実行して node2 (VM) を停止させる。
 
 おもしろい。
 
 ## KVMホストを通す理由
 
-フェンシングとしてSTONITHを実行する場合は、不具合が発生したノードを確実に落とすことが求められる。SSH経由で、相手ノードにシャットダウンシグナルを送ることも考えられる。しかし、STONITHの対象となるノードは不安定なため、STONITHの対象となることから、SSH経由でコマンド打鍵が確実にできるとは限らない。そのため、OSの外にある機能より、対象のシグナルを落とすことが求められる。
+STONITH によるフェンシングでは、障害が発生したノードを確実に停止させる必要がある。SSH 経由で相手ノードにシャットダウンを指示することも考えられるが、STONITH の対象となるノードはすでに不安定であり、SSH コマンドが確実に実行できるとは限らない。そのため、OS の外にある機能から対象ノードを停止させる必要がある。
 
-物理ノードの場合、BMC（Baseboard Management Controller）と呼ばれるOSとは独立して遠隔管理するための管理コントローラーを経由して、障害ノードの電源を強制的にOFFにする。
+物理ノードの場合は、OS とは独立して遠隔管理するための管理コントローラーである BMC（Baseboard Management Controller）を経由して、障害ノードの電源を強制的に OFF にする。
 
-本稿ではKVMを用いて、仮想マシンを構築している。このような環境では、KVMホストの操作を経由して、障害ノードを停止するアプローチが取られる。正常node->KVMホスト->障害ノードの形で、障害ノードの停止を行う。
+本稿では KVM 上に仮想マシンを構築している。このような環境では、KVM ホストを経由して障害ノードを停止するアプローチを取る。正常ノード -> KVM ホスト -> 障害ノード の経路で、障害ノードを停止させる。
 
-スプリットブレインを防ぐことにより、データの完全性を担保するように、フェンシング機能が必要となる。本稿では、スプリットブレインを防ぐ一つの方法として、`fence_virsh`を用いたSTONITHの検証を行なった。
+スプリットブレインを防ぎ、データの完全性を担保するために、フェンシング機能が必要となる。本稿では、その一つの方法として `fence_virsh` を用いた STONITH を検証した。
 
 ## KVMのホスト設定
 
-KVMのホストにて、KVM操作用のユーザーを作成する。
+KVM ホストにて、KVM 操作用のユーザーを作成する。
 
 ### fenceuserの作成
 
-Vagrantで、マシンを作成した場合、qemu:///systemにマシンが作成される。rootで、virsh listコマンドを叩いた時に表示されるため、ノードから発行されるコマンドもsudoを含むroot権限で、実行される必要がある。そこで、fenceuserを設け、sudoを使えるようにして、VMのSTONITH操作を行う。
+Vagrant で作成したマシンは `qemu:///system` に登録される。root で `virsh list` を実行したときに表示されることから、ノードから発行されるコマンドも sudo による root 権限で実行する必要がある。そこで `fenceuser` を用意し、sudo が使えるようにして VM の STONITH 操作を行う。
 
-VMからKVMホストに向かって、フェンシングの指示を伝える際、SSHを使用する。ここでは鍵ペアを使用して、認証を行い、フェンシングの指示を伝えていく。ここで使用する鍵ペアもこの段階で作成する。秘密鍵は、仮想マシンのホームへ、公開鍵は、fenceuserのauthorized_keysに登録することにより、仮想マシンから、KVMホストへのパスワードなしSSHを可能にする。今回は、検証記事であるため、ノード１、ノード２の鍵ペアは同じものを使用する。本番環境での構築は、環境のコストに見合った方法で構築してほしい。ログインに関する鍵ペアの話題はここでは扱わない。
+VM から KVM ホストへフェンシングの指示を伝える際は SSH を使用する。ここでは鍵ペアによる認証を用い、この段階で鍵ペアも作成する。秘密鍵は仮想マシンのホームへ、公開鍵は KVM ホストの `fenceuser` の `authorized_keys` に登録することで、仮想マシンから KVM ホストへのパスワードなし SSH を可能にする。今回は検証記事であるため、node1・node2 で同じ鍵ペアを使用する。本番環境では、環境のコストに見合った方法で構築してほしい。なお、ログイン自体の鍵ペア設定はここでは扱わない。
 
 ```sh
 # making user
@@ -58,7 +58,7 @@ sudo chown user:user fence_id_ed25519
 chmod 400 fence_id_ed25519
 ```
 
-fenceuserがroot権限でvirshコマンドを実行できるようにsudoの設定も行う。ノードの強制終了のため、destroyが必須となるが、virshコマンドで他のサブコマンドを使用することがあるので、destroyのみだけではなく、virshコマンドをsudoできるように設定している。
+`fenceuser` が root 権限で `virsh` コマンドを実行できるように sudo の設定も行う。ノードの強制停止には `destroy` が必須だが、他のサブコマンドを使うこともあるため、`destroy` に限定せず `virsh` コマンド全体を sudo できるように設定する。
 
 ```sh
 # sudo
@@ -68,8 +68,7 @@ echo 'fenceuser ALL=(ALL) NOPASSWD: /usr/bin/virsh *'\
 
 ### Firewall設定
 
-VMからのSSHを受け入れるために、ファイアウォールの穴あけを行う。インターフェースが`virbr0`ブリッジで、zoneがpublicではないので、KVMのブリッジにファイアウォールを適用する。
-publicに適用しただけで、疎通できないとハマる可能性があるポイントのため、ファイアウォールの適用範囲、対象範囲は改めて注意をする必要がある。
+VM からの SSH を受け入れるために、ファイアウォールの設定を行う。対象インターフェースは `virbr0` ブリッジであり、public ゾーンではないため、KVM のブリッジに対してファイアウォールの設定を適用する。public ゾーンだけに設定して疎通できないとハマりやすいポイントなので、ファイアウォールの適用範囲・対象範囲には注意が必要である。
 
 ```sh
 sudo firewall-cmd --permanent --new-zone=virtual
@@ -82,16 +81,16 @@ sudo firewall-cmd --list-all --zone=virtual
 
 ## STONITH設定
 
-ここから、NFSサーバー（VM）に対して、設定を行なっていく。
+ここからは NFS サーバー（VM）側の設定を行っていく。
 
-libvirt で管理されている仮想マシン（VM）の電源制御（STONITH / フェンシング）を行うためのエージェント`fence_virsh`を含む`fence-agents-virsh`をインストールする。
+libvirt で管理されている仮想マシン（VM）の電源制御（STONITH / フェンシング）を行うエージェント `fence_virsh` を含む `fence-agents-virsh` をインストールする。
 
 ```sh
 dnf install -y fence-agents-virsh
 pcs stonith describe fence_virsh
 ```
 
-次に、ユーザーを作成する。SSH元ホストにも、行儀よく、ユーザーを作成する。KVMのホストアドレスは、`172.17.64.1`として、設定していく。
+次に、SSH 元となるノード側にもユーザーを作成しておく。KVM ホストのアドレスは `172.17.64.1` として設定していく。
 
 ```sh
 sudo groupadd -g 1234 fencegroup
@@ -118,11 +117,11 @@ ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 'ip a'
 ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 "sudo -n virsh list --all"
 ```
 
-pacemaker、fence_virsh経由で、KVMのホストのfenceuserにSSHをする場合、SSH元のrootのホームのconfig(/root/.ssh/config)が使用されることが分かった。そのため、ここで実際にはSSH元のホストに、fenceuserを作成する必要がないことがわかる。fence_virshのリソースに`StrictHostKeyChecking=no`の設定を入れたかったが、fence_virshには、無いようである。
+Pacemaker が `fence_virsh` 経由で KVM ホストの `fenceuser` に SSH する際、SSH 元の root のホームにある config（`/root/.ssh/config`）が使用されることが分かった。そのため、実際には SSH 元のノードに `fenceuser` を作成する必要はなかったことになる。`fence_virsh` リソースに `StrictHostKeyChecking=no` を設定したかったが、`fence_virsh` にはそのようなオプションはないようである。
 
 ## node1にて
 
-フェンシングのリソースを作成する。異常や停止が検知した時に、対してどの鍵を使って、どのKVMのマシンに対して、何をするのかを登録する。
+フェンシングのリソースを作成する。異常や停止を検知したときに、どの鍵を使って、どの KVM ホストのどの VM に対して何を行うかを登録する。
 
 ```sh
 pcs stonith create fence-node1 fence_virsh \
@@ -154,7 +153,7 @@ pcs constraint location fence-node1 avoids node1
 pcs constraint location fence-node2 avoids node2
 ```
 
-ここまで、STONITHが無効状態であるため、有効状態にする。node1/2どちらでも打鍵可能。
+ここまで STONITH は無効状態なので、有効にする。node1 / node2 どちらからでも実行できる。
 
 ```sh
 pcs property set stonith-enabled=true
@@ -172,7 +171,7 @@ pcs stonith fence node2
 pcs stonith fence node1
 ```
 
-この打鍵により、node1, node2がダウンすることが確認できた。
+この操作で、node1・node2 が停止することを確認できた。
 
 ## 障害再現
 
@@ -180,11 +179,11 @@ pcs stonith fence node1
 systemctl kill --signal=SIGKILL corosync
 ```
 
-`systemctl stop`で停めても、正規のステップで、行儀よくサービス停止するだけなので、障害再現にはならない。
+`systemctl stop` で停止すると正規の手順でサービスが終了するだけなので、障害の再現にはならない。
 
 ## 復旧
 
-手動fence(1)したあと、node1を起動した（`virsh start nfs_m1`）。
+手動で fence した後、node1 を起動した（`virsh start nfs_m1`）。
 
 ```
 [root@node2 ~]# pcs stonith status
@@ -193,7 +192,7 @@ systemctl kill --signal=SIGKILL corosync
 [root@node2 ~]# 
 ```
 
-戻す場合は、
+元に戻す場合は、
 
 ```sh
 pcs stonith status
@@ -201,7 +200,7 @@ pcs resource cleanup fence-node1
 pcs stonith status
 ```
 
-を打鍵する。
+を実行する。
 
 ```sh
 # ノードを有効化
@@ -228,10 +227,8 @@ sudo firewall-cmd --reload
 
 すごいわ。
 
-
-と、ここで気づく。フェンシング機構は冗長されていないな。
+と、ここで気づく。フェンシング機構自体は冗長化されていないな。
 
 ## 参考文献
 
 - インターネット
-
