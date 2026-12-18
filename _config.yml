@@ -3,8 +3,6 @@ description: System Administration Methodology
 baseurl: "/theshow"
 url: ""
 
-permalink: none
-
 # Build settings
 theme: minima
 plugins:
