@@ -118,7 +118,7 @@ ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 'ip a'
 ssh -i /home/fenceuser/.ssh/fence_id_ed25519 fenceuser@172.17.64.1 "sudo -n virsh list --all"
 ```
 
-pacemaker、fence_virsh経由で、KVMのホストのfenceuserにSSHをする場合、SSH元のrootのホームのconfig(/root/.ssh/config)が使用されることが分かった。そのため、ここで実際にはSSH元のホストに、fenceuserを作成する必要がないことがわかる。fence_virshのリソースに`StrictHostKeyChecking=no`にの設定を入れたかったが、fence_virshには、無いようである。
+pacemaker、fence_virsh経由で、KVMのホストのfenceuserにSSHをする場合、SSH元のrootのホームのconfig(/root/.ssh/config)が使用されることが分かった。そのため、ここで実際にはSSH元のホストに、fenceuserを作成する必要がないことがわかる。fence_virshのリソースに`StrictHostKeyChecking=no`の設定を入れたかったが、fence_virshには、無いようである。
 
 ## node1にて
 
