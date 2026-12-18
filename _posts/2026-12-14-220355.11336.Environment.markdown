@@ -1,0 +1,27 @@
+---
+layout: post
+category: uncategorized
+title: "環境構築"
+---
+
+## 用意するもの
+
+- サーバー x1
+- Almalinux 10 インストールメディア x1
+
+## 作り方
+
+rootで以下を打鍵するのみ。
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/YumaYX/YS0/main/init.sh | sudo sh
+```
+
+詳細は、以下参照。
+
+- OS: [YS0](https://github.com/YumaYX/YS0)
+- ミドル: [YS910](https://yumayx.github.io/YS910/)
+
+## ポイント・コツ
+
+- 物理サーバーで実施すること。

@@ -1,0 +1,64 @@
+---
+layout: post
+category: uncategorized
+title: "SELinux"
+---
+
+## 基本方針
+
+オフにしない。が、検証では、一部オフにする可能性がある。
+
+## モード
+
+モードの整理
+
+| モード | 説明 |
+| Enforcing | SELinuxのポリシーを強制する。不正なアクセスを拒否する |
+| Permissive | ポリシー違反を拒否せず、ログに記録する|
+| Disabled | SELinuxを無効化する|
+
+### モード変更
+
+現在のモード確認
+
+```sh
+getenforce
+```
+
+### モードを一時的に変更
+
+Enforcing → Permissive
+
+```sh
+setenforce 0
+```
+
+Permissive → Enforcing
+
+```sh
+setenforce 1
+```
+
+## その他コマンド
+
+`drbd_t`ドメインだけを`permissive`に設定（永続化）
+
+```sh
+semanage permissive -a drbd_t
+```
+
+解除
+
+```sh
+semanage permissive -d drbd_t
+```
+
+```sh
+# semanageがない場合は(9)
+dnf -y install policycoreutils-python-utils
+```
+
+
+---
+
+コンパイルとかもできたらいいですね。

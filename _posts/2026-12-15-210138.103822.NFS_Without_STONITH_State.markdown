@@ -1,0 +1,124 @@
+---
+layout: post
+category: uncategorized
+title: "NFSサーバー - STONITHなし構成の動作確認結果"
+---
+
+## 動作確認時の状態
+
+```
+[root@node1 dir1]# pcs status --full
+Cluster name: nfscluster
+Cluster Summary:
+  * Stack: corosync (Pacemaker is running)
+  * Current DC: node1 (1) (version 2.1.11-1.el9-df49d4179) - partition with quorum
+  * Last updated: Tue Dec 15 04:19:10 2026 on node1
+  * Last change:  Tue Dec 15 04:06:36 2026 by hacluster via hacluster on node1
+  * 2 nodes configured
+  * 6 resource instances configured
+
+Node List:
+  * Node node1 (1): online, feature set 3.19.6
+  * Node node2 (2): online, feature set 3.19.6
+
+Full List of Resources:
+  * Clone Set: p_drbd_r0-clone [p_drbd_r0] (promotable):
+    * p_drbd_r0 (ocf:linbit:drbd):       Unpromoted node2
+    * p_drbd_r0 (ocf:linbit:drbd):       Promoted node1
+  * p_fs_drbd0  (ocf:heartbeat:Filesystem):      Started node1
+  * p_nfsserver (ocf:heartbeat:nfsserver):       Started node1
+  * p_exportfs_dir1     (ocf:heartbeat:exportfs):        Started node1
+  * p_virtip_dir1       (ocf:heartbeat:IPaddr2):         Started node1
+
+Node Attributes:
+  * Node: node1 (1):
+    * master-p_drbd_r0                  : 10000     
+  * Node: node2 (2):
+    * master-p_drbd_r0                  : 10000     
+
+Migration Summary:
+  * Node: node2 (2):
+    * p_drbd_r0: migration-threshold=1000000 fail-count=1 last-failure='Tue Dec 15 03:34:55 2026'
+
+Failed Resource Actions:
+  * p_drbd_r0_monitor_29000 on node2 'ok' (0): call=6, status='complete', last-rc-change='Tue Dec 15 03:34:55 2026', queued=0ms, exec=58ms
+
+Tickets:
+
+PCSD Status:
+  node1: Online
+  node2: Online
+
+Daemon Status:
+  corosync: active/enabled
+  pacemaker: active/enabled
+  pcsd: active/enabled
+[root@node1 dir1]# 
+
+[root@node1 dir1]# drbdadm status r0
+r0 role:Primary
+  disk:UpToDate open:yes
+  node2 role:Secondary
+    peer-disk:UpToDate
+
+[root@node1 dir1]# 
+```
+
+```
+[root@node2 dir1]# pcs status --full
+Cluster name: nfscluster
+Cluster Summary:
+  * Stack: corosync (Pacemaker is running)
+  * Current DC: node1 (1) (version 2.1.11-1.el9-df49d4179) - partition with quorum
+  * Last updated: Tue Dec 15 04:19:55 2026 on node2
+  * Last change:  Tue Dec 15 04:06:36 2026 by hacluster via hacluster on node1
+  * 2 nodes configured
+  * 6 resource instances configured
+
+Node List:
+  * Node node1 (1): online, feature set 3.19.6
+  * Node node2 (2): online, feature set 3.19.6
+
+Full List of Resources:
+  * Clone Set: p_drbd_r0-clone [p_drbd_r0] (promotable):
+    * p_drbd_r0 (ocf:linbit:drbd):       Unpromoted node2
+    * p_drbd_r0 (ocf:linbit:drbd):       Promoted node1
+  * p_fs_drbd0  (ocf:heartbeat:Filesystem):      Started node1
+  * p_nfsserver (ocf:heartbeat:nfsserver):       Started node1
+  * p_exportfs_dir1     (ocf:heartbeat:exportfs):        Started node1
+  * p_virtip_dir1       (ocf:heartbeat:IPaddr2):         Started node1
+
+Node Attributes:
+  * Node: node1 (1):
+    * master-p_drbd_r0                  : 10000     
+  * Node: node2 (2):
+    * master-p_drbd_r0                  : 10000     
+
+Migration Summary:
+  * Node: node2 (2):
+    * p_drbd_r0: migration-threshold=1000000 fail-count=1 last-failure='Tue Dec 15 03:34:55 2026'
+
+Failed Resource Actions:
+  * p_drbd_r0_monitor_29000 on node2 'ok' (0): call=6, status='complete', last-rc-change='Tue Dec 15 03:34:55 2026', queued=0ms, exec=58ms
+
+Tickets:
+
+PCSD Status:
+  node1: Online
+  node2: Online
+
+Daemon Status:
+  corosync: active/enabled
+  pacemaker: active/enabled
+  pcsd: active/enabled
+[root@node2 dir1]# 
+
+
+[root@node2 dir1]# drbdadm status r0
+r0 role:Secondary
+  disk:UpToDate open:no
+  node1 role:Primary
+    peer-disk:UpToDate
+
+[root@node2 dir1]# 
+```
