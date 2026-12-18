@@ -13,16 +13,16 @@ title: "Goal"
 
 # Task
 
-- 環境構築
-- 分類・インストール
-- SELinux
-- Firewalld
-- NFSサーバーの冗長
+- 済：環境構築
+- 済：分類・インストール
+- 済：SELinux
+- 済：Firewalld
+- 済：NFSサーバーの冗長
 - Webサーバーの冗長
 - SANの構築
     - SANの共有
     - targetcli
-- 自動構築、IaC化
+- 済：自動構築、IaC化
 - Active-Passive（アクティブ・パッシブ）
 - Active-Active（アクティブ・アクティブ）
 - Failover Cluster（フェイルオーバークラスタ）
@@ -32,9 +32,9 @@ title: "Goal"
     - Keepalived
     - VRRP（Virtual Router Redundancy Protocol）
 - FSクラスタ
-- STONITH
-    - BMC
-    - fence_virsh
+- 済：STONITH
+    - 不：BMC
+    - 済：fence_virsh
 - 既存サービスの設定ファイルを利用した冗長化
     - できること/できないこと
 
