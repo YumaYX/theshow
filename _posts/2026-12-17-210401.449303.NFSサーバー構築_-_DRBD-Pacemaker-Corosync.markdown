@@ -180,6 +180,8 @@ pcs stonith fence node1
 systemctl kill --signal=SIGKILL corosync
 ```
 
+`systemctl stop`で停めても、正規のステップで、行儀よくサービス停止するだけなので、障害再現にはならない。
+
 ## 復旧
 
 手動fence(1)したあと、node1を起動した（`virsh start nfs_m1`）。
