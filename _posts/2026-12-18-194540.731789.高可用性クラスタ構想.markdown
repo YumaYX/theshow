@@ -1,0 +1,25 @@
+---
+layout: post
+category: uncategorized
+title: "高可用性クラスタ構想"
+---
+
+以下を作りたい。
+
+- Load Balancer x2
+    - Active - Standby
+        - Act-Actは上位に設定が必要になるため、取り扱わない。
+    - Keepalived＋HAProxy
+    - VIP
+    - Client-LBまで暗号化
+    - 証明書、秘密鍵を１セット
+- Web Server x2 or more
+    - nginx
+    - LB-Web Serverまで暗号化
+    - 証明書、秘密鍵を１セット
+- 構築順番
+    1. httpの構成で作り上げる。
+    1. その上に、証明書・鍵をつけて、暗号化対応する。
+        1. Client - LB
+        1. LB - Client
+
