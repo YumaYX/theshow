@@ -155,6 +155,37 @@ pcs constraint location fence-node2 avoids node2
 
 ここまで STONITH は無効状態なので、有効にする。node1 / node2 どちらからでも実行できる。
 
+
+### Vagrantのルーティング
+
+２つのLANがあり、
+
+- 192始まりIP -> 管理LAN
+- 172始まりIP -> サービスLAN
+
+サービスLANのインタフェースを止めても、サービスLAN.101 or .102 -> 管理LAN -> サービスLAN.1に飛んでいく。
+管理LAN -> サービスLAN.1のパケットを止めるように、設定をする必要がある。
+
+これをしないとサービスLANのイーサネットが抜けたときや停止した時に、両機フェンシングし合い、両機が停止する。
+
+```sh
+mkdir -p /etc/nftables
+
+cat > /etc/nftables/test.nft <<'EOF'
+table inet test {
+    chain output {
+        type filter hook output priority 0; policy accept;
+        oifname "eth0" ip daddr 172.17.64.1 drop
+    }
+}
+EOF
+
+nft -f /etc/nftables/test.nft
+nft list table inet test
+echo 'include "/etc/nftables/test.nft"' >> /etc/sysconfig/nftables.conf
+systemctl enable --now nftables
+```
+
 ```sh
 pcs property set stonith-enabled=true
 ```
