@@ -302,6 +302,8 @@ systemctl restart nginx
 systemctl status nginx | grep -i active
 ```
 
+ディレクトリを`mkdir -p`で作成しているため、想定外のラベリングで、SELinuxのコマンドが必要となっている。確かに所定のディレクトリにすれば、設定コマンドは不要になる。
+
 ## 検証
 
 - 検証1：Load Balancer#1を停止後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
