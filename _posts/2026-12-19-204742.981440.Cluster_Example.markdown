@@ -33,7 +33,12 @@ Webサーバーにはnginxを採用し、HAProxyによって複数のWebサー�
 
 これにより、クライアントからロードバランサ間、およびロードバランサからWebサーバー間の両方で、証明書検証を伴うHTTPS通信を実現する。
 
-## 共通
+## 構築：共通
+
+これ以降は、以下のサーバーに対して、クラスタの構築を行なっていく。
+
+- Load Balancer x2
+- Webサーバー x2
 
 ```sh
 dnf update -y
@@ -104,7 +109,6 @@ systemctl restart haproxy
 systemctl status haproxy
 
 setsebool -P haproxy_connect_any 1
-
 
 dnf install -y keepalived
 systemctl enable keepalived
