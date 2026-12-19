@@ -103,6 +103,7 @@ backend web_servers
     server web01 172.17.64.102:443 ssl verify required ca-file /etc/haproxy/certs/ca.crt verifyhost web.example.com sni str(web.example.com) check
     server web02 172.17.64.103:443 ssl verify required ca-file /etc/haproxy/certs/ca.crt verifyhost web.example.com sni str(web.example.com) check
 EOF
+# check付きなので、障害ノードを使用しない。
 
 haproxy -c -f /etc/haproxy/haproxy.cfg
 systemctl restart haproxy
@@ -162,6 +163,8 @@ systemctl restart keepalived
 - router_id lb1
 - state BACKUP
 - priority 100
+
+プライオリティは、高い方が優先。
 
 ```sh
 tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
