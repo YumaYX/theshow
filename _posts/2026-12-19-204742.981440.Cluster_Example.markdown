@@ -257,3 +257,15 @@ systemctl status nginx | grep -i active
 - 検証2：Load Balancer#1復帰後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
 - 検証3：Webサーバー#1停止後、VIPにアクセスしたとき、Webサーバー#2のみが応答を返す。
 - 検証4：VIPにhttpアクセスしたとき、HTTP/1.1 301 Moved Permanently と Location: https://... を返す。
+
+### Webサーバー直接アクセス
+
+```sh
+curl --cacert ./certs/ca.crt --resolve web.example.com:443:172.17.64.102 https://web.example.com/
+```
+
+### ロードバランサー経由アクセス
+
+```sh
+curl --cacert ./certs/ca.crt --resolve www.example.com:443:172.17.64.99 https://www.example.com/
+```
