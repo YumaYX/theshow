@@ -308,6 +308,7 @@ systemctl status nginx | grep -i active
 
 - 検証1：Load Balancer#1を停止後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
 - 検証2：Load Balancer#1復帰後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
+    - 復旧させたときクラスタが戻る時間は約2分(`real    2m12.968s`)要している。その時間はサービス停止状態になる。
 - 検証3：Webサーバー#1停止後、VIPにアクセスしたとき、Webサーバー#2のみが応答を返す。
 - 検証4：VIPにhttpアクセスしたとき、HTTP/1.1 301 Moved Permanently と Location: https://... を返す。
 
