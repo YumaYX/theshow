@@ -3,3 +3,9 @@
 .DS_Store
 memo.markdown
 *ed25519
+certs/
+*.crt
+*.srl
+*.ext
+*.key
+*.pem
