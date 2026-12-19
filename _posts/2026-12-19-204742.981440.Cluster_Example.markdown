@@ -1,0 +1,218 @@
+---
+layout: post
+category: uncategorized
+title: "高可用性クラスタ例"
+---
+
+## 共通
+
+```sh
+dnf update -y
+
+cat <<'EOFHOSTS' >> /etc/hosts
+172.17.64.99 vip
+172.17.64.100 lb0
+172.17.64.101 lb1
+172.17.64.102 w2
+172.17.64.103 w3
+EOFHOSTS
+
+# 時刻同期設定
+dnf install -y chrony
+systemctl enable --now chronyd
+
+# Firewallの設定
+dnf -y install firewalld
+systemctl enable --now firewalld
+firewall-cmd --reload
+```
+
+# LB01・LB02 のVM内
+
+```sh
+firewall-cmd --permanent --add-service=http
+firewall-cmd --permanent --add-service=https
+firewall-cmd --reload
+
+dnf install -y haproxy
+systemctl enable haproxy
+
+install -d -m 700 /etc/haproxy/certs
+install -m 600 /vagrant/certs/lb.pem /etc/haproxy/certs/lb.pem
+install -m 644 /vagrant/certs/ca.crt /etc/haproxy/certs/ca.crt
+
+tee /etc/haproxy/haproxy.cfg > /dev/null <<'EOF'
+global
+    log /dev/log local0
+    maxconn 4000
+    daemon
+
+defaults
+    mode http
+    log global
+    option httplog
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+
+frontend http_front
+    bind *:80
+    redirect scheme https code 301
+
+frontend https_front
+    bind *:443 ssl crt /etc/haproxy/certs/lb.pem
+    default_backend web_servers
+
+backend web_servers
+    balance roundrobin
+    option httpchk GET /
+    server web01 172.17.64.102:443 ssl verify required ca-file /etc/haproxy/certs/ca.crt verifyhost web.example.com sni str(web.example.com) check
+    server web02 172.17.64.103:443 ssl verify required ca-file /etc/haproxy/certs/ca.crt verifyhost web.example.com sni str(web.example.com) check
+EOF
+
+haproxy -c -f /etc/haproxy/haproxy.cfg
+systemctl restart haproxy
+systemctl status haproxy
+
+setsebool -P haproxy_connect_any 1
+
+
+dnf install -y keepalived
+systemctl enable keepalived
+```
+
+## LB0 #1
+
+```sh
+sudo tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
+global_defs {
+    router_id lb0
+}
+
+vrrp_script chk_haproxy {
+    script "pidof haproxy"
+    interval 2
+    fall 2
+    rise 2
+    weight -60
+}
+
+vrrp_instance VI_1 {
+    state MASTER
+    interface eth1
+    virtual_router_id 51
+    priority 150
+    advert_int 1
+
+    authentication {
+        auth_type PASS
+        auth_pass haproxy1
+    }
+
+    virtual_ipaddress {
+        172.17.64.99/24
+    }
+
+    track_script {
+        chk_haproxy
+    }
+}
+EOF
+
+systemctl restart keepalived
+```
+
+## LB1 #2
+
+1号機に対して、2号機は、以下の部分を修正する。
+
+- router_id lb1
+- state BACKUP
+- priority 100
+
+```sh
+tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
+global_defs {
+    router_id lb1
+}
+
+vrrp_script chk_haproxy {
+    script "pidof haproxy"
+    interval 2
+    fall 2
+    rise 2
+    weight -60
+}
+
+vrrp_instance VI_1 {
+    state BACKUP
+    interface eth1
+    virtual_router_id 51
+    priority 100
+    advert_int 1
+
+    authentication {
+        auth_type PASS
+        auth_pass haproxy1
+    }
+
+    virtual_ipaddress {
+        172.17.64.99/24
+    }
+
+    track_script {
+        chk_haproxy
+    }
+}
+EOF
+
+systemctl restart keepalived
+```
+
+
+
+## WEB01・WEB02 のVM内
+
+```sh
+dnf install -y nginx
+systemctl enable --now nginx
+
+install -d -m 700 /etc/nginx/certs
+install -m 644 /vagrant/certs/web.crt /etc/nginx/certs/web.crt
+install -m 600 /vagrant/certs/web.key /etc/nginx/certs/web.key
+
+mkdir -p /var/www/html
+echo "WEB SERVER $(hostname)" | sudo tee /var/www/html/index.html
+
+chmod 755 /var/www
+chmod 755 /var/www/html
+chmod 644 /var/www/html/index.html
+restorecon -Rv /var/www/html
+
+tee /etc/nginx/conf.d/https.conf > /dev/null <<'EOF'
+server {
+    listen 443 ssl;
+    server_name web.example.com;
+
+    ssl_certificate /etc/nginx/certs/web.crt;
+    ssl_certificate_key /etc/nginx/certs/web.key;
+
+    root /var/www/html;
+    index index.html;
+}
+EOF
+
+firewall-cmd --permanent --add-service=https
+firewall-cmd --reload
+
+nginx -t
+systemctl restart nginx
+systemctl status nginx | grep -i active
+```
+
+## 検証
+
+- 検証1：Load Balancer#1を停止後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
+- 検証2：Load Balancer#1復帰後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
+- 検証3：Webサーバー#1停止後、VIPにアクセスしたとき、Webサーバー#2のみが応答を返す。
+- 検証4：VIPにhttpアクセスしたとき、HTTP/1.1 301 Moved Permanently と Location: https://... を返す。
