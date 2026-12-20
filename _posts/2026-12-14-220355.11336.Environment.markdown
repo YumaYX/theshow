@@ -7,11 +7,11 @@ title: "環境構築"
 ## 用意するもの
 
 - サーバー x1
-- Almalinux 10 インストールメディア x1
+- AlmaLinux 10 インストールメディア x1
 
 ## 作り方
 
-rootで以下を打鍵するのみ。
+AlmaLinuxインストール後、rootで以下を打鍵するのみ。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/YumaYX/YS0/main/init.sh | sudo sh
