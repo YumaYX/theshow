@@ -366,3 +366,8 @@ curl --cacert ./certs/ca.crt --resolve web.example.com:443:172.17.64.102 https:/
 ```sh
 curl --cacert ./certs/ca.crt --resolve www.example.com:443:172.17.64.99 https://www.example.com/
 ```
+
+## 参考文献
+
+- インターネット
+
