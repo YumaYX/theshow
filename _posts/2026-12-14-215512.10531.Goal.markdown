@@ -18,24 +18,21 @@ title: "目的"
 - 済：SELinux
 - 済：Firewalld
 - 済：NFSサーバーの冗長
-- Webサーバーの冗長
-    - 通信の暗号化
-- SANの構築
-    - SANの共有
-    - targetcli
+- 済：Webサーバーの冗長
+    - 済：通信の暗号化
 - 済：自動構築、IaC化
-- Active-Passive（アクティブ・パッシブ）
-- Active-Active（アクティブ・アクティブ）
-- Failover Cluster（フェイルオーバークラスタ）
-- Load Balanced Cluster（負荷分散クラスタ）
-    - HAProxy
-    - LVS（Linux Virtual Server）
-    - Keepalived
-    - VRRP（Virtual Router Redundancy Protocol）
-- FSクラスタ
 - 済：STONITH
     - 不：BMC
     - 済：fence_virsh
+- Load Balanced Cluster（負荷分散クラスタ）
+    - 済：HAProxy
+    - 済：Keepalived
+    - 済：VRRP（Virtual Router Redundancy Protocol）
+    - LVS（Linux Virtual Server）
+- SANの構築
+    - SANの共有
+    - 済：targetcli
+- FSクラスタ
 - 既存サービスの設定ファイルを利用した冗長化
     - できること/できないこと
 
