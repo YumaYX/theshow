@@ -119,8 +119,8 @@ vrrp_instance VI_1 {
     priority 150
     advert_int 1
 
-    garp_master_repeat 3
-    garp_master_delay 1
+    # 仮想MACアドレスを使用
+    use_vmac
 
     authentication {
         auth_type PASS
@@ -144,7 +144,7 @@ if hostname | grep -q 'lb1'; then
 # router_id lb1
 # state BACKUP
 # priority 100
-tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
+sudo tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
 global_defs {
     router_id lb1
 }
@@ -163,8 +163,9 @@ vrrp_instance VI_1 {
     virtual_router_id 51
     priority 100
     advert_int 1
-    garp_master_repeat 3
-    garp_master_delay 1
+
+    # 仮想MACアドレスを使用
+    use_vmac
 
     authentication {
         auth_type PASS

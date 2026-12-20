@@ -189,6 +189,11 @@ vrrp_instance VI_1 {
     priority 150
     advert_int 1
 
+    # 仮想MACアドレスを使用
+    use_vmac
+    garp_master_repeat 3
+    garp_master_delay 1
+
     authentication {
         auth_type PASS
         auth_pass haproxy1
@@ -237,6 +242,11 @@ vrrp_instance VI_1 {
     virtual_router_id 51
     priority 100
     advert_int 1
+
+    # 仮想MACアドレスを使用
+    use_vmac
+    garp_master_repeat 3
+    garp_master_delay 1
 
     authentication {
         auth_type PASS
@@ -308,9 +318,15 @@ systemctl status nginx | grep -i active
 
 - 検証1：Load Balancer#1を停止後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
 - 検証2：Load Balancer#1復帰後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
-    - 復旧させたときクラスタが戻る時間は約10秒(`real    0m9.172s`)要している。その時間はサービス停止状態になる。
 - 検証3：Webサーバー#1停止後、VIPにアクセスしたとき、Webサーバー#2のみが応答を返す。
 - 検証4：VIPにhttpアクセスしたとき、HTTP/1.1 301 Moved Permanently と Location: https://... を返す。
+
+
+### ロードバランサーダウン時の挙動について
+
+vmacを設定すると、瞬断になるので、解決した。
+
+vmacを使用しない状態では、クライアントのARPが更新されないことにより、通信を試みても約10秒間のサービスダウンが発生した。ダンプを取ったが、ダンプ時Gratuitous ARP（GARP）を確認できず、通常のARP更新が働き(?)通信できるようになる。
 
 ```
 user@y ~/x/_warehouse/cluster$ make test1
@@ -334,6 +350,8 @@ user    0m0.058s
 sys     0m0.098s
 ```
 
+vmacで実現でき、vmacのデメリットを現時点で確認できないので、一旦保留。むしろvmacにできることなら最初からしたかった。
+
 ### Webサーバー直接アクセス
 
 ```sh
@@ -345,9 +363,3 @@ curl --cacert ./certs/ca.crt --resolve web.example.com:443:172.17.64.102 https:/
 ```sh
 curl --cacert ./certs/ca.crt --resolve www.example.com:443:172.17.64.99 https://www.example.com/
 ```
-
-## 参考文献
-
-- [keepalivedが異常終了したらvipを手動で消す必要がある #Linux - Qiita](https://qiita.com/tkit/items/18040c31c75fb3814964)
-    - VIPが取れない、フェイルオーバーに時間を要する等情報がある。
-    - ARP/GARP関連なら、`garp_master_refresh 5` ← 5秒ごとにGARPを再送するようにするなど、チューニングが必要となる。
