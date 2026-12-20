@@ -169,14 +169,14 @@ systemctl enable keepalived
 ## LB0 #1
 
 ```sh
-sudo tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
+tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
 global_defs {
     router_id lb0
 }
 
 vrrp_script chk_haproxy {
     script "pidof haproxy"
-    interval 2
+    interval 1
     fall 2
     rise 2
     weight -60
@@ -225,7 +225,7 @@ global_defs {
 
 vrrp_script chk_haproxy {
     script "pidof haproxy"
-    interval 2
+    interval 1
     fall 2
     rise 2
     weight -60
@@ -308,9 +308,31 @@ systemctl status nginx | grep -i active
 
 - 検証1：Load Balancer#1を停止後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
 - 検証2：Load Balancer#1復帰後、VIPにアクセスしたとき、Webサーバー#1, #2が応答を返す。
-    - 復旧させたときクラスタが戻る時間は約2分(`real    2m12.968s`)要している。その時間はサービス停止状態になる。
+    - 復旧させたときクラスタが戻る時間は約10秒(`real    0m9.172s`)要している。その時間はサービス停止状態になる。
 - 検証3：Webサーバー#1停止後、VIPにアクセスしたとき、Webサーバー#2のみが応答を返す。
 - 検証4：VIPにhttpアクセスしたとき、HTTP/1.1 301 Moved Permanently と Location: https://... を返す。
+
+```
+user@y ~/x/_warehouse/cluster$ make test1
+vagrant halt lb0
+[fog][WARNING] Unrecognized arguments: libvirt_ip_command
+==> lb0: Attempting graceful shutdown of VM...
+time for i in $(seq 120); do curl  --connect-timeout 1 --cacert ./certs/ca.crt --resolve www.example.com:443:172.17.64.99 https://www.example.com/ && exit; done
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+curl: (28) Connection timed out after 1001 milliseconds
+WEB SERVER w3
+
+real    0m9.172s
+user    0m0.058s
+sys     0m0.098s
+```
 
 ### Webサーバー直接アクセス
 

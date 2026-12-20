@@ -99,7 +99,7 @@ fi
 if hostname | grep -q 'lb0'; then
 # LB01・LB02：Keepalived設定
 # LB01
-sudo tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
+tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
 global_defs {
     router_id lb0
 }
@@ -118,6 +118,9 @@ vrrp_instance VI_1 {
     virtual_router_id 51
     priority 150
     advert_int 1
+
+    garp_master_repeat 3
+    garp_master_delay 1
 
     authentication {
         auth_type PASS
@@ -141,7 +144,7 @@ if hostname | grep -q 'lb1'; then
 # router_id lb1
 # state BACKUP
 # priority 100
-sudo tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
+tee /etc/keepalived/keepalived.conf > /dev/null <<'EOF'
 global_defs {
     router_id lb1
 }
@@ -160,6 +163,8 @@ vrrp_instance VI_1 {
     virtual_router_id 51
     priority 100
     advert_int 1
+    garp_master_repeat 3
+    garp_master_delay 1
 
     authentication {
         auth_type PASS

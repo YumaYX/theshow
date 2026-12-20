@@ -20,7 +20,7 @@ test:	test1 test2
 
 test1:
 	vagrant halt lb0
-	for i in $$(seq 10); do curl --cacert ./certs/ca.crt --resolve www.example.com:443:172.17.64.99 https://www.example.com/; done
+	time for i in $$(seq 120); do curl  --connect-timeout 1 --cacert ./certs/ca.crt --resolve www.example.com:443:172.17.64.99 https://www.example.com/ && exit; done
 	vagrant up lb0
 
 test2:
