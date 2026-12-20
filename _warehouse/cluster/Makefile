@@ -28,7 +28,6 @@ test1:
 	@echo "Waiting for failover..."
 	@start=$$(date +%s); \
 	for i in $$(seq 120); do \
-	    echo "###############3"; \
 	    echo "Attempt $$i: $$(date '+%H:%M:%S')"; \
 	    if curl -sS -o /dev/null \
 	        --connect-timeout 1 \

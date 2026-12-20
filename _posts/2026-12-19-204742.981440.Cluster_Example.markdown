@@ -191,8 +191,6 @@ vrrp_instance VI_1 {
 
     # 仮想MACアドレスを使用
     use_vmac
-    garp_master_repeat 3
-    garp_master_delay 1
 
     authentication {
         auth_type PASS
@@ -245,8 +243,6 @@ vrrp_instance VI_1 {
 
     # 仮想MACアドレスを使用
     use_vmac
-    garp_master_repeat 3
-    garp_master_delay 1
 
     authentication {
         auth_type PASS
@@ -328,6 +324,8 @@ vmacを設定すると、瞬断になるので、解決した。
 
 vmacを使用しない状態では、クライアントのARPが更新されないことにより、通信を試みても約10秒間のサービスダウンが発生した。ダンプを取ったが、ダンプ時Gratuitous ARP（GARP）を確認できず、通常のARP更新が働き(?)通信できるようになる。
 
+keepalive.confに入れていたgarpの設定は不要となった。
+
 ```
 user@y ~/x/_warehouse/cluster$ make test1
 vagrant halt lb0
@@ -350,7 +348,7 @@ user    0m0.058s
 sys     0m0.098s
 ```
 
-vmacで実現でき、vmacのデメリットを現時点で確認できないので、一旦保留。むしろvmacにできることなら最初からしたかった。
+vmacで実現でき、vmacのデメリットを現時点で確認できないので、一旦保留。むしろvmacにできることなら最初からそうしたかった。
 
 ### Webサーバー直接アクセス
 
