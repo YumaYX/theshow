@@ -1,0 +1,11 @@
+---
+layout: post
+category: uncategorized
+title: "LVSとKeepalived"
+---
+
+構成検討中
+
+## 参考文献
+
+- [「Linux Virtual Server」と「Keepalived」で作る冗長化ロードバランサ \| さくらのナレッジ](https://knowledge.sakura.ad.jp/274/)
