@@ -17,6 +17,10 @@ Running on: Linux 5.14.0-687.42.1.el9_8.x86_64 #1 SMP PREEMPT_DYNAMIC Thu Aug 27
 [vagrant@node0 ~]$ 
 ```
 
+## HAProxy
+
+L4、L7で通信をフォワードする。
+
 ## Common
 
 ```sh
