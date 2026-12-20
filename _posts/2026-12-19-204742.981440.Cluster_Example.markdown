@@ -327,4 +327,5 @@ curl --cacert ./certs/ca.crt --resolve www.example.com:443:172.17.64.99 https://
 ## 参考文献
 
 - [keepalivedが異常終了したらvipを手動で消す必要がある #Linux - Qiita](https://qiita.com/tkit/items/18040c31c75fb3814964)
-    - VIPが取れない、フェイルオーバーに時間を要する等情報がある。ARP/GARP関連なら、`garp_master_refresh 5` ← 5秒ごとにGARPを再送するようにするなど、チューニングが必要となる。
+    - VIPが取れない、フェイルオーバーに時間を要する等情報がある。
+    - ARP/GARP関連なら、`garp_master_refresh 5` ← 5秒ごとにGARPを再送するようにするなど、チューニングが必要となる。
