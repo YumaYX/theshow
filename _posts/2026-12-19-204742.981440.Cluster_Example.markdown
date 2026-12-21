@@ -1,7 +1,7 @@
 ---
 layout: post
 category: uncategorized
-title: "高可用性クラスタ例"
+title: "高可用性クラスタ例 - HAProxyとKeepalived"
 ---
 
 本稿は、AlmaLinux 9を使用し、ロードバランサ2台とWebサーバー2台で構成する冗長化されたWebシステムの検証をしている。
