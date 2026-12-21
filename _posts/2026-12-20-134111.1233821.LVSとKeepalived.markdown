@@ -421,6 +421,9 @@ fi
 
 ### ARP Suppression
 
+ロードバランサー(Director)とWebサーバー(Real Server)の両方に同じVIPを設定するため、Real ServerがVIPに対してARP応答すると、クライアント側の通信がDirectorを経由しなくなる可能性があります。
+そのため、Real Server側ではARP応答を抑制する設定を行
+
 ```sh
 if [[ "${HOST}" == w* ]]; then
 
