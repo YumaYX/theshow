@@ -14,21 +14,17 @@ LB01・LB02・WEB01・WEB02を構築する。
 
 以下は、技術要素
 
-- AlmaLinux 9
-- libvirt
 - KeepalivedによるLB冗長化
 - ユニキャストVRRP（Virtual Router Redundancy Protocol：仮想ルーター冗長化プロトコル）
 - IPVSによるLVS-DR（Linux Virtual Server Direct Routing：Linux仮想サーバー直接ルーティング）
     - ロードバランサー(Director)がクライアントからの通信を実サーバーへ振り分け、実サーバーがクライアントへ直接応答する負荷分散方式
     - 戻り通信がDirectorを通らない
     - DirectorはMACアドレスを書き換えて実サーバーに転送する
-    - LVS-NAT・LVS-DR・LVS-TUNの３つのうち、今回はDR
+    - LVS-NAT・LVS-DR・LVS-TUNの3つのうち、今回はDR
 - Round Robinによる負荷分散
 - HTTP・HTTPSのヘルスチェック
 - Webサーバー障害時の転送先自動切り離し・復旧
 - LB01障害時のLB02へのVIP（Virtual IP：仮想IPアドレス）引き継ぎ
-- ネットワークインターフェース名の自動検出
-- 再プロビジョニング時の設定重複防止
 
 ## IPアドレス設定
 
