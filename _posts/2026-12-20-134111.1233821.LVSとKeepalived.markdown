@@ -100,24 +100,24 @@ systemctl enable --now firewalld
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
-  # Firewall
-  firewall-cmd --permanent --add-service=http
-  firewall-cmd --permanent --add-service=https
-  firewall-cmd --permanent --add-protocol=vrrp
-  firewall-cmd --reload
+# Firewall
+firewall-cmd --permanent --add-service=http
+firewall-cmd --permanent --add-service=https
+firewall-cmd --permanent --add-protocol=vrrp
+firewall-cmd --reload
 
-  # IPVS
-  dnf install -y ipvsadm
-  modprobe ip_vs
-  modprobe ip_vs_rr
+# IPVS
+dnf install -y ipvsadm
+modprobe ip_vs
+modprobe ip_vs_rr
 
-  cat > /etc/modules-load.d/ipvs.conf <<'EOF'
+cat > /etc/modules-load.d/ipvs.conf <<'EOF'
 ip_vs
 ip_vs_rr
 EOF
 
-  # IPVS Setup Script
-  cat > /usr/local/sbin/ipvs-setup.sh <<'EOF'
+# IPVS Setup Script
+cat > /usr/local/sbin/ipvs-setup.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
 VIP="172.17.64.99"
@@ -137,10 +137,10 @@ ipvsadm -a -t "${VIP}:443" -r 172.17.64.103:443 -g -w 1
 echo "IPVS configuration completed"
 ipvsadm -Ln
 EOF
-  chmod 750 /usr/local/sbin/ipvs-setup.sh
+chmod 750 /usr/local/sbin/ipvs-setup.sh
 
-  # IPVS systemd
-  cat > /etc/systemd/system/ipvs-setup.service <<'EOF'
+# IPVS systemd
+cat > /etc/systemd/system/ipvs-setup.service <<'EOF'
 [Unit]
 Description=IPVS Load Balancer Setup
 After=network-online.target
@@ -156,11 +156,11 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 EOF
 
-  systemctl daemon-reload
-  systemctl enable --now ipvs-setup
+systemctl daemon-reload
+systemctl enable --now ipvs-setup
 
-  # IPVS Health Check
-  cat > /usr/local/sbin/ipvs-healthcheck.sh <<'EOF'
+# IPVS Health Check
+cat > /usr/local/sbin/ipvs-healthcheck.sh <<'EOF'
 #!/bin/bash
 
 set -u
@@ -207,9 +207,9 @@ check_port 172.17.64.103 80
 check_port 172.17.64.103 443
 EOF
 
-  chmod 750 /usr/local/sbin/ipvs-healthcheck.sh
+chmod 750 /usr/local/sbin/ipvs-healthcheck.sh
 
-  cat > /etc/systemd/system/ipvs-healthcheck.service <<'EOF'
+cat > /etc/systemd/system/ipvs-healthcheck.service <<'EOF'
 [Unit]
 Description=IPVS Backend Health Check
 After=network-online.target ipvs-setup.service
@@ -220,7 +220,7 @@ Type=oneshot
 ExecStart=/usr/local/sbin/ipvs-healthcheck.sh
 EOF
 
-  cat > /etc/systemd/system/ipvs-healthcheck.timer <<'EOF'
+cat > /etc/systemd/system/ipvs-healthcheck.timer <<'EOF'
 [Unit]
 Description=IPVS Backend Health Check Timer
 
@@ -234,17 +234,17 @@ Unit=ipvs-healthcheck.service
 WantedBy=timers.target
 EOF
 
-  systemctl daemon-reload
-  systemctl enable --now ipvs-healthcheck.timer
+systemctl daemon-reload
+systemctl enable --now ipvs-healthcheck.timer
 ```
 
 ### Keepalived
 
 ```sh
-  dnf install -y keepalived
+dnf install -y keepalived
 
-  # Keepalived Health Check Script
-  cat > /usr/local/sbin/chk_ipvs.sh <<'EOF'
+# Keepalived Health Check Script
+cat > /usr/local/sbin/chk_ipvs.sh <<'EOF'
 #!/bin/bash
 
 set -e
@@ -260,20 +260,20 @@ ipvsadm -Ln --numeric |
 exit 0
 EOF
 
-  chmod 750 /usr/local/sbin/chk_ipvs.sh
+chmod 750 /usr/local/sbin/chk_ipvs.sh
 
-  # Keepalived Configuration
-  if [[ "${HOST}" == lb0 ]]; then
-    PRIORITY=150
-    STATE="MASTER"
-    PEER_IP="172.17.64.101"
-  else
-    PRIORITY=100
-    STATE="BACKUP"
-    PEER_IP="172.17.64.100"
-  fi
+# Keepalived Configuration
+if [[ "${HOST}" == lb0 ]]; then
+  PRIORITY=150
+  STATE="MASTER"
+  PEER_IP="172.17.64.101"
+else
+  PRIORITY=100
+  STATE="BACKUP"
+  PEER_IP="172.17.64.100"
+fi
 
-  cat > /etc/keepalived/keepalived.conf <<EOF
+cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
     router_id ${HOST}
     enable_script_security
@@ -317,11 +317,11 @@ vrrp_instance VI_1 {
 }
 EOF
 
-  # Keepalived Start
-  keepalived -t -f /etc/keepalived/keepalived.conf
+# Keepalived Start
+keepalived -t -f /etc/keepalived/keepalived.conf
 
-  systemctl enable keepalived
-  systemctl restart keepalived
+systemctl enable keepalived
+systemctl restart keepalived
 fi
 ```
 
@@ -329,37 +329,37 @@ fi
 
 ```sh
 if [[ "${HOST}" == w* ]]; then
-  # Nginx
-  dnf install -y nginx openssl policycoreutils-python-utils
-  mkdir -p /etc/nginx/certs
-  mkdir -p /var/www/html
+# Nginx
+dnf install -y nginx openssl policycoreutils-python-utils
+mkdir -p /etc/nginx/certs
+mkdir -p /var/www/html
 
-  # SSL Certificate
-  if [[ -f /vagrant/certs/web.crt &&
-        -f /vagrant/certs/web.key ]]; then
-    install -m 644 /vagrant/certs/web.crt /etc/nginx/certs/web.crt
-    install -m 600 /vagrant/certs/web.key /etc/nginx/certs/web.key
-  else
-    # Generating self-signed certificate
-    openssl req -x509 -nodes -days 3650 \
-      -newkey rsa:2048 \
-      -keyout /etc/nginx/certs/web.key \
-      -out /etc/nginx/certs/web.crt \
-      -subj "/CN=www.example.com"
-    chmod 600 /etc/nginx/certs/web.key
-    chmod 644 /etc/nginx/certs/web.crt
-  fi
+# SSL Certificate
+if [[ -f /vagrant/certs/web.crt &&
+      -f /vagrant/certs/web.key ]]; then
+  install -m 644 /vagrant/certs/web.crt /etc/nginx/certs/web.crt
+  install -m 600 /vagrant/certs/web.key /etc/nginx/certs/web.key
+else
+  # Generating self-signed certificate
+  openssl req -x509 -nodes -days 3650 \
+    -newkey rsa:2048 \
+    -keyout /etc/nginx/certs/web.key \
+    -out /etc/nginx/certs/web.crt \
+    -subj "/CN=www.example.com"
+  chmod 600 /etc/nginx/certs/web.key
+  chmod 644 /etc/nginx/certs/web.crt
+fi
 
-  # Web Content
-  echo "WEB SERVER ${HOST}" > /var/www/html/index.html
-  chmod 755 /var/www
-  chmod 755 /var/www/html
-  chmod 644 /var/www/html/index.html
+# Web Content
+echo "WEB SERVER ${HOST}" > /var/www/html/index.html
+chmod 755 /var/www
+chmod 755 /var/www/html
+chmod 644 /var/www/html/index.html
 
-  # LVS-DR Real Server VIP
-  ip addr replace 172.17.64.99/32 dev lo
+# LVS-DR Real Server VIP
+ip addr replace 172.17.64.99/32 dev lo
 
-  cat > /etc/systemd/system/lvs-realserver.service <<'EOF'
+cat > /etc/systemd/system/lvs-realserver.service <<'EOF'
 [Unit]
 Description=LVS Real Server VIP
 After=network-online.target
@@ -375,8 +375,8 @@ RemainAfterExit=yes
 WantedBy=multi-user.target
 EOF
 
-  # ARP Suppression
-  cat > /etc/sysctl.d/99-lvs-dr.conf <<'EOF'
+# ARP Suppression
+cat > /etc/sysctl.d/99-lvs-dr.conf <<'EOF'
 net.ipv4.conf.all.arp_ignore = 1
 net.ipv4.conf.lo.arp_ignore = 1
 
@@ -384,12 +384,12 @@ net.ipv4.conf.all.arp_announce = 2
 net.ipv4.conf.lo.arp_announce = 2
 EOF
 
-  sysctl --system
-  systemctl daemon-reload
-  systemctl enable --now lvs-realserver
+sysctl --system
+systemctl daemon-reload
+systemctl enable --now lvs-realserver
 
-  # Nginx Configuration
-  cat > /etc/nginx/conf.d/https.conf <<'EOF'
+# Nginx Configuration
+cat > /etc/nginx/conf.d/https.conf <<'EOF'
 server {
     listen 80;
     server_name www.example.com web.example.com;
@@ -411,15 +411,15 @@ server {
 }
 EOF
 
-  nginx -t
+nginx -t
 
-  # Firewall
-  firewall-cmd --permanent --add-service=http
-  firewall-cmd --permanent --add-service=https
-  firewall-cmd --reload
+# Firewall
+firewall-cmd --permanent --add-service=http
+firewall-cmd --permanent --add-service=https
+firewall-cmd --reload
 
-  # Nginx Start
-  systemctl enable --now nginx
+# Nginx Start
+systemctl enable --now nginx
 fi
 ```
 
