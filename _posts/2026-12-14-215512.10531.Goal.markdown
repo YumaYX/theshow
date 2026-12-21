@@ -6,7 +6,7 @@ title: "目的"
 
 # Goal
 
-HA（高可用性）クラスタ構成を検証
+HA（高可用性）クラスタ構成を構築/検証する。
 
 - 再現性の確保
 - 意味のわからない記事、動作しない記事等の確認・検証
@@ -29,6 +29,8 @@ HA（高可用性）クラスタ構成を検証
     - 済：Keepalived
     - 済：VRRP（Virtual Router Redundancy Protocol）
     - LVS（Linux Virtual Server）
+        - NAT
+        - 済：Direct Routing
 - SANの構築
     - SANの共有
     - 済：targetcli
