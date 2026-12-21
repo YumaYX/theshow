@@ -1,7 +1,7 @@
 ---
 layout: post
 category: uncategorized
-title: "LVSとKeepalived"
+title: "高可用性クラスタ例 - LVS(DR)とKeepalived"
 ---
 
 LB01・LB02・WEB01・WEB02を構築する。
