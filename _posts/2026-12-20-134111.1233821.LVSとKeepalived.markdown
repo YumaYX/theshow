@@ -236,11 +236,13 @@ EOF
 
 systemctl daemon-reload
 systemctl enable --now ipvs-healthcheck.timer
+fi
 ```
 
 ### Keepalived
 
 ```sh
+if [[ "${HOST}" == lb* ]]; then
 dnf install -y keepalived
 
 # Keepalived Health Check Script
