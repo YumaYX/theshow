@@ -116,8 +116,13 @@ cat > /etc/modules-load.d/ipvs.conf <<'EOF'
 ip_vs
 ip_vs_rr
 EOF
+fi
+```
 
-# IPVS Setup Script
+### IPVS Setup Script
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
 cat > /usr/local/sbin/ipvs-setup.sh <<'EOF'
 #!/bin/bash
 set -euo pipefail
@@ -140,7 +145,15 @@ ipvsadm -Ln
 EOF
 chmod 750 /usr/local/sbin/ipvs-setup.sh
 
-# IPVS systemd
+fi
+```
+
+### IPVS systemd
+
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
+
 cat > /etc/systemd/system/ipvs-setup.service <<'EOF'
 [Unit]
 Description=IPVS Load Balancer Setup
@@ -160,7 +173,16 @@ EOF
 systemctl daemon-reload
 systemctl enable --now ipvs-setup
 
-# IPVS Health Check
+fi
+```
+
+### IPVS Health Check
+
+#### IPVS Health Check Shell
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
+
 cat > /usr/local/sbin/ipvs-healthcheck.sh <<'EOF'
 #!/bin/bash
 
@@ -210,6 +232,13 @@ EOF
 
 chmod 750 /usr/local/sbin/ipvs-healthcheck.sh
 
+fi
+```
+
+#### IPVS Health Check Service
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
 cat > /etc/systemd/system/ipvs-healthcheck.service <<'EOF'
 [Unit]
 Description=IPVS Backend Health Check
@@ -220,7 +249,13 @@ Requires=ipvs-setup.service
 Type=oneshot
 ExecStart=/usr/local/sbin/ipvs-healthcheck.sh
 EOF
+fi
+```
 
+#### IPVS Health Check Timer
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
 cat > /etc/systemd/system/ipvs-healthcheck.timer <<'EOF'
 [Unit]
 Description=IPVS Backend Health Check Timer
