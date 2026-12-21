@@ -70,10 +70,6 @@ if [ -z "${IFACE}" ]; then
   ip -br addr
   exit 1
 fi
-
-echo "Hostname : ${HOST}"
-echo "Node IP  : ${NODE_IP}"
-echo "Interface: ${IFACE}"
 ```
 
 ## /etc/hosts・共通パッケージ
