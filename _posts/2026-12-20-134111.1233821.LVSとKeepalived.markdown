@@ -124,6 +124,9 @@ fi
 
 ### IPVS Setup Script
 
+- /etc/systemd/system/ipvs-setup.serviceにより起動される。
+- 設定初期化から、振り分けの設定を行う。
+
 ```sh
 if [[ "${HOST}" == lb* ]]; then
 cat > /usr/local/sbin/ipvs-setup.sh <<'EOF'
