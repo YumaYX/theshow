@@ -98,7 +98,10 @@ systemctl enable --now firewalld
 
 ## LB01 / LB02
 
-### ipvsadm
+### LVS（Linux Virtual Server）
+
+- Linuxカーネル上でLayer 4（TCP/UDP）の負荷分散を実現する仕組み
+- 中核となるカーネルモジュールがIPVS（IP Virtual Server）。だから`ipvsadm`
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
