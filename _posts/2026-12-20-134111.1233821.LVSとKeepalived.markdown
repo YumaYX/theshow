@@ -108,6 +108,7 @@ if [[ "${HOST}" == lb* ]]; then
 # Firewall
 firewall-cmd --permanent --add-service=http
 firewall-cmd --permanent --add-service=https
+# VRRPのユニキャスト通信（IPプロトコル112）がLB間で通る必要がある。
 firewall-cmd --permanent --add-protocol=vrrp
 firewall-cmd --reload
 
