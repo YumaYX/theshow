@@ -21,6 +21,7 @@ LB01・LB02・WEB01・WEB02を構築する。
 - IPVSによるLVS-DR（Linux Virtual Server Direct Routing：Linux仮想サーバー直接ルーティング）
     - ロードバランサー(Director)がクライアントからの通信を実サーバーへ振り分け、実サーバーがクライアントへ直接応答する負荷分散方式
     - 戻り通信がDirectorを通らない
+    - DirectorはMACアドレスを書き換えて実サーバーに転送する
 - Round Robinによる負荷分散
 - HTTP・HTTPSのヘルスチェック
 - Webサーバー障害時の転送先自動切り離し・復旧
@@ -427,7 +428,6 @@ fi
 ```sh
 if [[ "${HOST}" == w* ]]; then
 
-
 cat > /etc/sysctl.d/99-lvs-dr.conf <<'EOF'
 net.ipv4.conf.all.arp_ignore = 1
 net.ipv4.conf.lo.arp_ignore = 1
@@ -479,6 +479,7 @@ firewall-cmd --reload
 
 # Nginx Start
 systemctl enable --now nginx
+
 fi
 ```
 
