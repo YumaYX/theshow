@@ -334,6 +334,8 @@ fi
 
 ## WEB01 / WEB02
 
+### build web server
+
 ```sh
 if [[ "${HOST}" == w* ]]; then
 # Nginx
@@ -381,8 +383,15 @@ RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
 EOF
+fi
+```
 
-# ARP Suppression
+### ARP Suppression
+
+```sh
+if [[ "${HOST}" == w* ]]; then
+
+
 cat > /etc/sysctl.d/99-lvs-dr.conf <<'EOF'
 net.ipv4.conf.all.arp_ignore = 1
 net.ipv4.conf.lo.arp_ignore = 1
@@ -395,7 +404,14 @@ sysctl --system
 systemctl daemon-reload
 systemctl enable --now lvs-realserver
 
-# Nginx Configuration
+fi
+```
+
+### Nginx Configuration
+
+```sh
+if [[ "${HOST}" == w* ]]; then
+
 cat > /etc/nginx/conf.d/https.conf <<'EOF'
 server {
     listen 80;
