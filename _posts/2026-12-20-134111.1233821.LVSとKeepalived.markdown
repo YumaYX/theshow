@@ -98,6 +98,8 @@ systemctl enable --now firewalld
 
 ## LB01 / LB02
 
+### ipvsadm
+
 ```sh
 if [[ "${HOST}" == lb* ]]; then
 # Firewall
