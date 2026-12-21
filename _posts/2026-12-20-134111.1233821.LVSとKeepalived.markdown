@@ -126,6 +126,10 @@ fi
 
 - /etc/systemd/system/ipvs-setup.serviceにより起動される。
 - 設定初期化から、振り分けの設定を行う。
+    - どこに
+    - どのポートに
+    - どんなアルゴリズムで
+    - どのくらいの重みで
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
