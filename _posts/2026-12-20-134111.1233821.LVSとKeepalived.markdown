@@ -27,6 +27,10 @@ LB01・LB02・WEB01・WEB02を構築する。
 - Webサーバー障害時の転送先自動切り離し・復旧
 - LB01障害時のLB02へのVIP（Virtual IP：仮想IPアドレス）引き継ぎ
 
+## 鍵および証明書の作成方法
+
+[鍵および証明書の作成](https://yumayx.github.io/theshow/uncategorized/2026/12/19/204742.981440.Cluster_Example.html#鍵および証明書の作成)を参照してもらいたい。
+
 ## IPアドレス設定
 
 ```sh
