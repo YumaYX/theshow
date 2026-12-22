@@ -388,7 +388,7 @@ fi
 
 以降はWebサーバーを構築していく。一部、ARP設定を入れる。
 
-### Build Eeb Server
+### Build Web Server
 
 ```sh
 if [[ "${HOST}" == w* ]]; then
