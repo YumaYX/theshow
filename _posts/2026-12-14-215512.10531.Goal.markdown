@@ -27,6 +27,7 @@ HA（高可用性）クラスタ構成を構築/検証する。
     - 不：BMC
     - 済：fence_virsh
 - Load Balanced Cluster（負荷分散クラスタ）
+    - Act-Act構成
     - 済：HAProxy
     - 済：Keepalived
     - 済：VRRP（Virtual Router Redundancy Protocol）
