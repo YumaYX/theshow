@@ -1,6 +1,6 @@
 ---
 layout: post
-category: uncategorized
+category: 03.HighAvailabilityCluster
 title: "高可用性クラスタ例 - LVS(DR)とKeepalived"
 ---
 
