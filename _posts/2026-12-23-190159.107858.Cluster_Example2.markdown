@@ -129,7 +129,7 @@ systemctl enable --now firewalld
 
 ### LPVS
 
-カーネルモジュールの有効化。自動ロード永続化。
+カーネルモジュールの有効化と自動ロード永続化。
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
@@ -160,7 +160,9 @@ EOF
 fi
 ```
 
-### keepalived
+### Keepalived
+
+サービス起動前Preでモジュールロード。上と重複。
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
@@ -199,7 +201,6 @@ fi
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
-
   cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
     router_id ${HOST}
