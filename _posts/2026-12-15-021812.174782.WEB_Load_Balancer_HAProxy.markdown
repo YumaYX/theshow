@@ -1,6 +1,6 @@
 ---
 layout: post
-category: uncategorized
+category: 07.HAProxy
 title: "WEB Load Balancer - HAProxy"
 ---
 
