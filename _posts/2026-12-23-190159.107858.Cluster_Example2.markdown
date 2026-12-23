@@ -4,8 +4,7 @@ category: uncategorized
 title: "高可用性クラスタ例 - LVS(DR)とKeepalived"
 ---
 
-
-AlmaLinux 9（libvirt）で **LVS-NAT + Keepalived** の冗長ロードバランサ構成を作る Vagrantfile（`/work/Vagrantfile`）。
+AlmaLinux 9でLVS-NAT + Keepalivedの冗長ロードバランサ構成を作る。
 
 ## 目次
 {:.no_toc}
