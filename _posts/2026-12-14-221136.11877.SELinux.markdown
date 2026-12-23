@@ -1,6 +1,6 @@
 ---
 layout: post
-category: 99.Column
+category: uncategorized
 title: "SELinux"
 ---
 
