@@ -2,9 +2,9 @@
 layout: default
 ---
 
-[theshow repository](https://github.com/YumaYX/theshow/)
-
 # theshow
+
+[theshow repository](https://github.com/YumaYX/theshow/)
 
 {% assign categories = site.categories | sort %}
 
