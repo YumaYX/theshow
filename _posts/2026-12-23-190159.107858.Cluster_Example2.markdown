@@ -429,6 +429,8 @@ fi
 
 ### LVS-NAT Default Gateway (via LB Internal VIP)
 
+サーバーのデフォルトゲートウェイをLVSの内部VIPに設定し、外部通信をLVS経由にする。
+
 ```sh
 if [[ "${HOST}" == w* ]]; then
   cat > /etc/systemd/system/lvs-nat-gateway.service <<EOF
