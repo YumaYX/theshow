@@ -202,14 +202,21 @@ fi
 ```sh
 if [[ "${HOST}" == lb* ]]; then
   cat > /etc/keepalived/keepalived.conf <<EOF
+# global_defs：Keepalived全体の設定
 global_defs {
     router_id ${HOST}
+    # Keepalivedインスタンスを識別するための名前
 }
 
+# vrrp_instance VI_1：外部ネットワークのVIP冗長化
 vrrp_instance VI_1 {
+    # Keepalived起動時の初期状態
     state ${STATE}
+
+    # VRRP通信とVIPを使用するネットワークインターフェース
     interface ${IFACE}
 
+    
     virtual_router_id 51
     priority ${PRIORITY}
     advert_int 1
@@ -230,6 +237,7 @@ vrrp_instance VI_1 {
     }
 }
 
+# vrrp_instance VI_1：外部ネットワークのVIP冗長化
 vrrp_instance VI_2 {
     state ${STATE}
     interface ${INT_IFACE}
