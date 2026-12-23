@@ -1,0 +1,435 @@
+---
+layout: post
+category: uncategorized
+title: "高可用性クラスタ例 - LVS(DR)とKeepalived"
+---
+
+
+AlmaLinux 9（libvirt）で **LVS-NAT + Keepalived** の冗長ロードバランサ構成を作る Vagrantfile（`/work/Vagrantfile`）。
+
+## 目次
+{:.no_toc}
+
+- TOC
+{:toc}
+
+## 構成（4台）
+- `lb0`: `172.17.64.100`（クライアント側）/ `172.17.65.100`（内部側）※MASTER
+- `lb1`: `172.17.64.101` / `172.17.65.101` ※BACKUP
+- `w2`: `172.17.65.102`（Web）
+- `w3`: `172.17.65.103`（Web）
+- VIP: クライアント側 `172.17.64.99`、内部側 `172.17.65.99`
+
+## 共通プロビジョニング
+- ホスト名からIPを決定し、実IPに一致するNICを自動検出
+- `/etc/hosts` にVIP/LB/Webを追記（`VAGRANT-LVS-*`ブロックで管理）
+- `chrony` と `firewalld` を有効化
+
+## LB（lb0/lb1）
+- Firewall: `http`/`https`/`vrrp` 開放
+- IPVS準備: `ipvsadm`導入、`ip_vs`/`ip_vs_rr`ロード、`ip_forward=1`・`net.ipv4.vs.conntrack=1` を永続化
+- Keepalived: VRRPを2系統設定（`VI_1`: 64系VIP、`VI_2`: 65系VIP）。ユニキャスト同期、認証PASS
+- 仮想サーバ: `172.17.64.99:80/443` を `rr`/`NAT` で `w2,w3` に振り分け（`TCP_CHECK`でヘルスチェック）
+- 設定検証後に `keepalived` を有効化・再起動
+
+## Web（w2/w3）
+- `nginx` + 自己署名証明書（`/vagrant/certs/web.{crt,key}` があればそれを使用）
+- `80 -> 443` リダイレクト、`https://www.example.com` 等を配信。本文は `WEB SERVER <hostname>`
+- SELinuxコンテキスト設定、Firewallで `http/https` 開放
+- LVS-NATの戻り経路用に、デフォルトGWを内部VIP `172.17.65.99` に向ける systemd oneshot (`lvs-nat-gateway`) を登録・起動
+
+
+## 鍵および証明書の作成方法
+
+[鍵および証明書の作成](https://yumayx.github.io/theshow/uncategorized/2026/12/19/204742.981440.Cluster_Example.html#鍵および証明書の作成)を参照してもらいたい。
+
+
+
+
+
+## COMMON
+
+### Network
+
+```sh
+set -e
+HOST=$(hostname)
+
+# IPアドレス設定
+case "${HOST}" in
+  lb0)
+    NODE_IP="172.17.64.100"
+    INT_IP="172.17.65.100"
+    ;;
+  lb1)
+    NODE_IP="172.17.64.101"
+    INT_IP="172.17.65.101"
+    ;;
+  w2)
+    NODE_IP="172.17.65.102"
+    ;;
+  w3)
+    NODE_IP="172.17.65.103"
+    ;;
+  *)
+    echo "Unknown hostname: ${HOST}"
+    exit 1
+    ;;
+esac
+
+VIP="172.17.64.99"
+INT_VIP="172.17.65.99"
+
+# ネットワークインターフェース自動検出
+IFACE=""
+INT_IFACE=""
+
+for i in $(seq 1 30); do
+
+  IFACE=$(ip -o -4 addr show |
+    awk -v ip="${NODE_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
+
+  if [ -n "${NODE_IP}" ] && [ -z "${IFACE}" ]; then
+    sleep 2
+    continue
+  fi
+
+  if [[ "${HOST}" == lb* ]]; then
+    INT_IFACE=$(ip -o -4 addr show |
+      awk -v ip="${INT_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
+    if [ -z "${INT_IFACE}" ]; then
+      sleep 2
+      continue
+    fi
+  fi
+
+  break
+
+done
+
+if [ -z "${IFACE}" ]; then
+  echo "ERROR: Network interface not found"
+  ip -br addr
+  exit 1
+fi
+
+if [[ "${HOST}" == lb* ]] && [ -z "${INT_IFACE}" ]; then
+  echo "ERROR: Internal network interface not found"
+  ip -br addr
+  exit 1
+fi
+
+# /etc/hosts
+
+sed -i '/# VAGRANT-LVS-BEGIN/,/# VAGRANT-LVS-END/d' /etc/hosts
+
+cat >> /etc/hosts <<'EOF'
+
+# VAGRANT-LVS-BEGIN
+172.17.64.99 vip
+172.17.64.100 lb0
+172.17.64.101 lb1
+172.17.65.102 w2
+172.17.65.103 w3
+# VAGRANT-LVS-END
+EOF
+```
+
+### 共通パッケージ
+
+```sh
+dnf install -y chrony firewalld
+
+systemctl enable --now chronyd
+systemctl enable --now firewalld
+```
+
+## LB01 / LB02
+
+
+### LPVS
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
+
+  echo "========== LOAD BALANCER =========="
+
+  # --------------------------------------------------------
+  # Firewall
+  # --------------------------------------------------------
+
+  firewall-cmd --permanent --add-service=http
+  firewall-cmd --permanent --add-service=https
+  firewall-cmd --permanent --add-protocol=vrrp
+  firewall-cmd --reload
+
+  # --------------------------------------------------------
+  # IPVS
+  # --------------------------------------------------------
+
+  dnf install -y ipvsadm
+
+  modprobe ip_vs
+  modprobe ip_vs_rr
+
+  # --------------------------------------------------------
+  # IP Forwarding / IPVS conntrack (LVS-NAT)
+  # --------------------------------------------------------
+
+  cat > /etc/sysctl.d/99-lvs-nat.conf <<'EOF'
+net.ipv4.ip_forward = 1
+net.ipv4.vs.conntrack = 1
+EOF
+
+  sysctl -p /etc/sysctl.d/99-lvs-nat.conf
+
+  cat > /etc/modules-load.d/ipvs.conf <<'EOF'
+ip_vs
+ip_vs_rr
+EOF
+
+  # --------------------------------------------------------
+  # Cleanup old IPVS units/scripts
+  # --------------------------------------------------------
+
+  systemctl disable --now ipvs-healthcheck.timer 2>/dev/null || true
+  systemctl disable --now ipvs-healthcheck.service 2>/dev/null || true
+  systemctl disable --now ipvs-setup.service 2>/dev/null || true
+
+  rm -f /etc/systemd/system/ipvs-setup.service \
+        /etc/systemd/system/ipvs-healthcheck.service \
+        /etc/systemd/system/ipvs-healthcheck.timer \
+        /usr/local/sbin/ipvs-setup.sh \
+        /usr/local/sbin/ipvs-healthcheck.sh \
+        /usr/local/sbin/chk_ipvs.sh
+fi
+```
+
+### KEEPALIVED
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
+  # Keepalived
+  dnf install -y keepalived
+
+  mkdir -p /etc/systemd/system/keepalived.service.d
+
+  cat > /etc/systemd/system/keepalived.service.d/10-ipvs.conf <<'EOF'
+[Service]
+ExecStartPre=/usr/sbin/modprobe ip_vs
+ExecStartPre=/usr/sbin/modprobe ip_vs_rr
+ExecStartPre=/usr/sbin/sysctl -w net.ipv4.ip_forward=1
+ExecStartPre=/usr/sbin/sysctl -w net.ipv4.vs.conntrack=1
+EOF
+
+  # Keepalived Configuration
+  if [[ "${HOST}" == lb0 ]]; then
+    PRIORITY=150
+    STATE="MASTER"
+    PEER_IP="172.17.64.101"
+    PEER_INT_IP="172.17.65.101"
+  else
+    PRIORITY=100
+    STATE="BACKUP"
+    PEER_IP="172.17.64.100"
+    PEER_INT_IP="172.17.65.100"
+  fi
+
+  cat > /etc/keepalived/keepalived.conf <<EOF
+global_defs {
+    router_id ${HOST}
+}
+
+vrrp_instance VI_1 {
+    state ${STATE}
+    interface ${IFACE}
+
+    virtual_router_id 51
+    priority ${PRIORITY}
+    advert_int 1
+
+    unicast_src_ip ${NODE_IP}
+
+    unicast_peer {
+        ${PEER_IP}
+    }
+
+    authentication {
+        auth_type PASS
+        auth_pass haproxy1
+    }
+
+    virtual_ipaddress {
+        172.17.64.99/24 dev ${IFACE}
+    }
+}
+
+vrrp_instance VI_2 {
+    state ${STATE}
+    interface ${INT_IFACE}
+
+    virtual_router_id 52
+    priority ${PRIORITY}
+    advert_int 1
+
+    unicast_src_ip ${INT_IP}
+
+    unicast_peer {
+        ${PEER_INT_IP}
+    }
+
+    authentication {
+        auth_type PASS
+        auth_pass haproxy1
+    }
+
+    virtual_ipaddress {
+        172.17.65.99/24 dev ${INT_IFACE}
+    }
+}
+
+virtual_server 172.17.64.99 80 {
+    delay_loop 5
+    lb_algo rr
+    lb_kind NAT
+    protocol TCP
+
+    real_server 172.17.65.102 80 {
+        weight 1
+        TCP_CHECK {
+            connect_timeout 3
+            retry 2
+            delay_before_retry 2
+            connect_port 80
+        }
+    }
+
+    real_server 172.17.65.103 80 {
+        weight 1
+        TCP_CHECK {
+            connect_timeout 3
+            retry 2
+            delay_before_retry 2
+            connect_port 80
+        }
+    }
+}
+
+virtual_server 172.17.64.99 443 {
+    delay_loop 5
+    lb_algo rr
+    lb_kind NAT
+    protocol TCP
+
+    real_server 172.17.65.102 443 {
+        weight 1
+        TCP_CHECK {
+            connect_timeout 3
+            retry 2
+            delay_before_retry 2
+            connect_port 443
+        }
+    }
+
+    real_server 172.17.65.103 443 {
+        weight 1
+        TCP_CHECK {
+            connect_timeout 3
+            retry 2
+            delay_before_retry 2
+            connect_port 443
+        }
+    }
+}
+EOF
+
+  # Keepalived Start
+  systemctl daemon-reload
+  keepalived -t -f /etc/keepalived/keepalived.conf
+  systemctl enable keepalived
+  systemctl restart keepalived
+
+fi
+```
+
+## WEB01 / WEB02
+
+
+```sh
+if [[ "${HOST}" == w* ]]; then
+
+  # Nginx
+  dnf install -y nginx openssl policycoreutils-python-utils
+
+  mkdir -p /etc/nginx/certs
+  mkdir -p /var/www/html
+
+  # SSL Certificate
+    install -m 644 /vagrant/certs/web.crt /etc/nginx/certs/web.crt
+    install -m 600 /vagrant/certs/web.key /etc/nginx/certs/web.key
+
+  # Web Content
+  echo "WEB SERVER ${HOST}" > /var/www/html/index.html
+
+  chmod 755 /var/www
+  chmod 755 /var/www/html
+  chmod 644 /var/www/html/index.html
+
+  # Nginx Configuration
+  cat > /etc/nginx/conf.d/https.conf <<'EOF'
+server {
+    listen 80;
+    server_name www.example.com web.example.com;
+
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name www.example.com web.example.com;
+
+    ssl_certificate /etc/nginx/certs/web.crt;
+    ssl_certificate_key /etc/nginx/certs/web.key;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    root /var/www/html;
+    index index.html;
+}
+EOF
+
+  nginx -t
+
+  semanage fcontext -a -t httpd_sys_content_t "/var/www/html(/.*)?"
+  restorecon -Rv /var/www/html
+
+  # Firewall
+  firewall-cmd --permanent --add-service=http
+  firewall-cmd --permanent --add-service=https
+  firewall-cmd --reload
+
+  # Nginx Start
+  systemctl enable --now nginx
+
+  # LVS-NAT Default Gateway (via LB Internal VIP)
+  cat > /etc/systemd/system/lvs-nat-gateway.service <<EOF
+[Unit]
+Description=LVS-NAT Default Gateway via Internal VIP
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/ip route replace default via ${INT_VIP} dev ${IFACE}
+ExecStop=/usr/sbin/ip route del default via ${INT_VIP} dev ${IFACE}
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+  systemctl daemon-reload
+  systemctl enable lvs-nat-gateway
+  systemctl restart lvs-nat-gateway
+fi
+```
