@@ -47,6 +47,9 @@ AlmaLinux 9でLVS-NAT + Keepalivedの冗長ロードバランサ構成を作る�
 
 ### ネットワーク設定
 
+- front: 172.17.`64`.0
+- internal: 172.17.`65`.0
+
 ```sh
 HOST=$(hostname)
 
@@ -77,6 +80,8 @@ INT_VIP="172.17.65.99"
 
 #### ネットワークインターフェース自動検出
 
+30回トライ。
+
 ```sh
 IFACE=""
 INT_IFACE=""
@@ -89,8 +94,7 @@ for i in $(seq 1 30); do
   fi
 
   if [[ "${HOST}" == lb* ]]; then
-    INT_IFACE=$(ip -o -4 addr show |
-      awk -v ip="${INT_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
+    INT_IFACE=$(ip -o -4 addr show awk -v ip="${INT_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
     if [ -z "${INT_IFACE}" ]; then
       sleep 2; continue
     fi
@@ -183,16 +187,16 @@ fi
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
+  PRIORITY=150
+  STATE="MASTER"
+  PEER_IP="172.17.64.101"
+  PEER_INT_IP="172.17.65.101"
+
+  if [[ "${HOST}" == lb1 ]]; then
     PRIORITY=100
     STATE="BACKUP"
     PEER_IP="172.17.64.100"
     PEER_INT_IP="172.17.65.100"
-
-  if [[ "${HOST}" == lb0 ]]; then
-    PRIORITY=150
-    STATE="MASTER"
-    PEER_IP="172.17.64.101"
-    PEER_INT_IP="172.17.65.101"
   fi
 fi
 ```
