@@ -48,10 +48,8 @@ AlmaLinux 9でLVS-NAT + Keepalivedの冗長ロードバランサ構成を作る�
 ### ネットワーク設定
 
 ```sh
-set -e
 HOST=$(hostname)
 
-# IPアドレス設定
 case "${HOST}" in
   lb0)
     NODE_IP="172.17.64.100"
@@ -132,7 +130,6 @@ systemctl enable --now firewalld
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
-  # Firewall
   firewall-cmd --permanent --add-service=http
   firewall-cmd --permanent --add-service=https
   firewall-cmd --permanent --add-protocol=vrrp
@@ -185,17 +182,25 @@ fi
 #### Keepalived Configuration
 
 ```sh
+if [[ "${HOST}" == lb* ]]; then
+    PRIORITY=100
+    STATE="BACKUP"
+    PEER_IP="172.17.64.100"
+    PEER_INT_IP="172.17.65.100"
+
   if [[ "${HOST}" == lb0 ]]; then
     PRIORITY=150
     STATE="MASTER"
     PEER_IP="172.17.64.101"
     PEER_INT_IP="172.17.65.101"
-  else
-    PRIORITY=100
-    STATE="BACKUP"
-    PEER_IP="172.17.64.100"
-    PEER_INT_IP="172.17.65.100"
   fi
+fi
+```
+
+## keepalived configuration
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
 
   cat > /etc/keepalived/keepalived.conf <<EOF
 global_defs {
@@ -310,7 +315,6 @@ EOF
   keepalived -t -f /etc/keepalived/keepalived.conf
   systemctl enable keepalived
   systemctl restart keepalived
-
 fi
 ```
 
@@ -318,9 +322,7 @@ fi
 
 ```sh
 if [[ "${HOST}" == w* ]]; then
-
-  # Nginx
-  dnf install -y nginx openssl policycoreutils-python-utils
+  dnf install -y nginx openssl policycoreutils-python-utils # Nginx
 
   mkdir -p /etc/nginx/certs
   mkdir -p /var/www/html
@@ -329,8 +331,7 @@ if [[ "${HOST}" == w* ]]; then
   install -m 644 /vagrant/certs/web.crt /etc/nginx/certs/web.crt
   install -m 600 /vagrant/certs/web.key /etc/nginx/certs/web.key
 
-  # Web Content
-  echo "WEB SERVER ${HOST}" > /var/www/html/index.html
+  echo "WEB SERVER ${HOST}" > /var/www/html/index.html # Web Content
 
   chmod 755 /var/www
   chmod 755 /var/www/html
@@ -369,7 +370,6 @@ EOF
   semanage fcontext -a -t httpd_sys_content_t "/var/www/html(/.*)?"
   restorecon -Rv /var/www/html
 
-  # Firewall
   firewall-cmd --permanent --add-service=http
   firewall-cmd --permanent --add-service=https
   firewall-cmd --reload
