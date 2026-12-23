@@ -12,43 +12,40 @@ AlmaLinux 9でLVS-NAT + Keepalivedの冗長ロードバランサ構成を作る�
 - TOC
 {:toc}
 
-## 構成（4台）
+## 構成
+
+### 構成（4台）
 - `lb0`: `172.17.64.100`（クライアント側）/ `172.17.65.100`（内部側）※MASTER
 - `lb1`: `172.17.64.101` / `172.17.65.101` ※BACKUP
 - `w2`: `172.17.65.102`（Web）
 - `w3`: `172.17.65.103`（Web）
 - VIP: クライアント側 `172.17.64.99`、内部側 `172.17.65.99`
 
-## 共通プロビジョニング
+### 共通プロビジョニング
 - ホスト名からIPを決定し、実IPに一致するNICを自動検出
 - `/etc/hosts` にVIP/LB/Webを追記（`VAGRANT-LVS-*`ブロックで管理）
 - `chrony` と `firewalld` を有効化
 
-## LB（lb0/lb1）
+### LB（lb0/lb1）
 - Firewall: `http`/`https`/`vrrp` 開放
 - IPVS準備: `ipvsadm`導入、`ip_vs`/`ip_vs_rr`ロード、`ip_forward=1`・`net.ipv4.vs.conntrack=1` を永続化
 - Keepalived: VRRPを2系統設定（`VI_1`: 64系VIP、`VI_2`: 65系VIP）。ユニキャスト同期、認証PASS
 - 仮想サーバ: `172.17.64.99:80/443` を `rr`/`NAT` で `w2,w3` に振り分け（`TCP_CHECK`でヘルスチェック）
 - 設定検証後に `keepalived` を有効化・再起動
 
-## Web（w2/w3）
+### Web（w2/w3）
 - `nginx` + 自己署名証明書（`/vagrant/certs/web.{crt,key}` があればそれを使用）
 - `80 -> 443` リダイレクト、`https://www.example.com` 等を配信。本文は `WEB SERVER <hostname>`
 - SELinuxコンテキスト設定、Firewallで `http/https` 開放
 - LVS-NATの戻り経路用に、デフォルトGWを内部VIP `172.17.65.99` に向ける systemd oneshot (`lvs-nat-gateway`) を登録・起動
 
-
 ## 鍵および証明書の作成方法
 
 [鍵および証明書の作成](https://yumayx.github.io/theshow/uncategorized/2026/12/19/204742.981440.Cluster_Example.html#鍵および証明書の作成)を参照してもらいたい。
 
+## 共通設定
 
-
-
-
-## COMMON
-
-### Network
+### ネットワーク設定
 
 ```sh
 set -e
@@ -101,9 +98,7 @@ for i in $(seq 1 30); do
       continue
     fi
   fi
-
   break
-
 done
 
 if [ -z "${IFACE}" ]; then
