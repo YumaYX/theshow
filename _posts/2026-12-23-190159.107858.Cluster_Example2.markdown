@@ -1,7 +1,7 @@
 ---
 layout: post
 category: uncategorized
-title: "高可用性クラスタ例 - LVS(DR)とKeepalived"
+title: "高可用性クラスタ例 - LVS(NAT)とKeepalived"
 ---
 
 AlmaLinux 9でLVS-NAT + Keepalivedの冗長ロードバランサ構成を作る。
