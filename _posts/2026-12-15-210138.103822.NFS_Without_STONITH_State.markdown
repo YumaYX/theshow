@@ -1,6 +1,6 @@
 ---
 layout: post
-category: uncategorized
+category: 05.DRBD
 title: "NFSサーバー - STONITHなし構成の動作確認結果"
 ---
 
