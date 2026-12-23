@@ -198,7 +198,7 @@ if [[ "${HOST}" == lb* ]]; then
 fi
 ```
 
-## keepalived configuration
+##### Keepalived Configuration
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
