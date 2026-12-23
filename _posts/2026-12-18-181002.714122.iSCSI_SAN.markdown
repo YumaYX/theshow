@@ -1,6 +1,6 @@
 ---
 layout: post
-category: uncategorized
+category: 09.共有ディスク
 title: "iSCSIストレージサーバー"
 ---
 
