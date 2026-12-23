@@ -247,7 +247,6 @@ vrrp_instance VI_1 {
     }
 }
 
-# vrrp_instance VI_1：外部ネットワークのVIP冗長化
 vrrp_instance VI_2 {
     state ${STATE}
     interface ${INT_IFACE}
@@ -272,32 +271,79 @@ vrrp_instance VI_2 {
     }
 }
 
+# 仮想サーバーの設定 VIP: 172.17.64.99 ポート: 80（HTTP）
 virtual_server 172.17.64.99 80 {
+    # リアルサーバーの死活監視を実施する間隔（秒）
     delay_loop 5
+
+    # 負荷分散アルゴリズム
+    # rr = Round Robin（ラウンドロビン）
+    # リアルサーバーへ順番に接続を振り分ける
     lb_algo rr
+
+    # 負荷分散方式
+    # NAT = Network Address Translation
+    # ロードバランサーで宛先IPアドレスを変換して転送する
+    # リアルサーバーからの応答もロードバランサーを経由する
     lb_kind NAT
+
+    # 負荷分散対象の通信プロトコル TCP通信を対象とする
     protocol TCP
 
+    # 負荷分散先のリアルサーバー1台目 IPアドレス: 172.17.65.102 ポート番号: 80（HTTP）
     real_server 172.17.65.102 80 {
+
+        # 負荷分散時の重み付け
+        # 1 = 標準の重み
+        # 2台のサーバーを同じ重みで振り分ける
         weight 1
+
+        # リアルサーバーの死活監視設定:TCP接続が正常に確立できるか確認する
         TCP_CHECK {
+
+            # TCP接続のタイムアウト時間（秒）
+            # 3秒以内に接続できなければ失敗と判断する
             connect_timeout 3
+
+            # TCP接続に失敗した場合の再試行回数
+            # 2回再試行する
             retry 2
+
+            # 接続失敗後、再試行するまでの待機時間（秒）
             delay_before_retry 2
+
+            # 死活監視で接続確認を行うポート番号
+            # HTTPサービスの80番ポートを監視する
             connect_port 80
         }
     }
 
+    # 負荷分散先のリアルサーバー2台目 IPアドレス: 172.17.65.103 ポート番号: 80（HTTP）
     real_server 172.17.65.103 80 {
+
+        # 負荷分散時の重み付け
+        # 1 = 標準の重み
+        # 1台目と同じ重みで振り分ける
         weight 1
+
+        # リアルサーバーの死活監視設定
         TCP_CHECK {
+
+            # TCP接続のタイムアウト時間（秒）
             connect_timeout 3
+
+            # TCP接続に失敗した場合の再試行回数
             retry 2
+
+            # 再試行までの待機時間（秒）
             delay_before_retry 2
+
+            # 死活監視で接続確認を行うポート番号
             connect_port 80
         }
     }
 }
+
 
 virtual_server 172.17.64.99 443 {
     delay_loop 5

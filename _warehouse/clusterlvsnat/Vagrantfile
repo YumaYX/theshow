@@ -211,16 +211,16 @@ EOF
   # Cleanup old IPVS units/scripts
   # --------------------------------------------------------
 
-  systemctl disable --now ipvs-healthcheck.timer 2>/dev/null || true
-  systemctl disable --now ipvs-healthcheck.service 2>/dev/null || true
-  systemctl disable --now ipvs-setup.service 2>/dev/null || true
+  #systemctl disable --now ipvs-healthcheck.timer 2>/dev/null || true
+  #systemctl disable --now ipvs-healthcheck.service 2>/dev/null || true
+  #systemctl disable --now ipvs-setup.service 2>/dev/null || true
 
-  rm -f /etc/systemd/system/ipvs-setup.service \
-        /etc/systemd/system/ipvs-healthcheck.service \
-        /etc/systemd/system/ipvs-healthcheck.timer \
-        /usr/local/sbin/ipvs-setup.sh \
-        /usr/local/sbin/ipvs-healthcheck.sh \
-        /usr/local/sbin/chk_ipvs.sh
+  #rm -f /etc/systemd/system/ipvs-setup.service \
+  #      /etc/systemd/system/ipvs-healthcheck.service \
+  #      /etc/systemd/system/ipvs-healthcheck.timer \
+  #      /usr/local/sbin/ipvs-setup.sh \
+  #      /usr/local/sbin/ipvs-healthcheck.sh \
+  #      /usr/local/sbin/chk_ipvs.sh
 
   # --------------------------------------------------------
   # Keepalived
