@@ -1,6 +1,6 @@
 ---
 layout: post
-category: 01.はじめに
+category: uncategorized
 title: "用語集"
 ---
 
