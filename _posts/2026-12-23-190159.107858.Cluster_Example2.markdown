@@ -80,30 +80,27 @@ INT_VIP="172.17.65.99"
 
 #### ネットワークインターフェース自動検出
 
-30回トライ。
+30回トライ。インターフェース名を変数にセットする。
 
 ```sh
 IFACE=""
 INT_IFACE=""
 
 for i in $(seq 1 30); do
-  IFACE=$(ip -o -4 addr show |
-    awk -v ip="${NODE_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
-  if [ -n "${NODE_IP}" ] && [ -z "${IFACE}" ]; then
-    sleep 2; continue
-  fi
+  IFACE=$(ip -o -4 addr show | awk -v ip="${NODE_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
+  if [ -n "${NODE_IP}" ] && [ -z "${IFACE}" ]; then sleep 2; continue; fi
 
   if [[ "${HOST}" == lb* ]]; then
-    INT_IFACE=$(ip -o -4 addr show awk -v ip="${INT_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
-    if [ -z "${INT_IFACE}" ]; then
-      sleep 2; continue
-    fi
+    INT_IFACE=$(ip -o -4 addr show | awk -v ip="${INT_IP}" '$4 ~ ("^" ip "/") {print $2; exit}')
+    if [ -z "${INT_IFACE}" ]; then sleep 2; continue; fi
   fi
   break
 done
 ```
 
 #### /etc/hosts
+
+hostsを修正する。何度実施してもいい。
 
 ```sh
 sed -i '/# VAGRANT-LVS-BEGIN/,/# VAGRANT-LVS-END/d' /etc/hosts
@@ -134,17 +131,6 @@ systemctl enable --now firewalld
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
-  firewall-cmd --permanent --add-service=http
-  firewall-cmd --permanent --add-service=https
-  firewall-cmd --permanent --add-protocol=vrrp
-  firewall-cmd --reload
-fi
-```
-
-## IPVS
-
-```sh
-if [[ "${HOST}" == lb* ]]; then
   dnf install -y ipvsadm
 
   modprobe ip_vs
@@ -163,6 +149,10 @@ ip_vs
 ip_vs_rr
 EOF
 
+  firewall-cmd --permanent --add-service=http
+  firewall-cmd --permanent --add-service=https
+  firewall-cmd --permanent --add-protocol=vrrp
+  firewall-cmd --reload
 fi
 ```
 
