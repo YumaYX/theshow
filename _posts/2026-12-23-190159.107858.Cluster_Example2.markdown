@@ -119,6 +119,7 @@ EOF
 ### 共通パッケージ
 
 ```sh
+dnf -y update
 dnf install -y chrony firewalld
 
 systemctl enable --now chronyd
