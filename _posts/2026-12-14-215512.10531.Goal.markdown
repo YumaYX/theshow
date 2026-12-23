@@ -15,25 +15,7 @@ HA（高可用性）クラスタ構成を構築/検証する。
 
 # Task
 
-- 済：環境構築
-- 済：分類・インストール
-- 済：SELinux
-- 済：Firewalld
-- 済：NFSサーバーの冗長
-- 済：Webサーバーの冗長
-    - 済：通信の暗号化
-- 済：自動構築、IaC化
-- 済：STONITH
-    - 不：BMC
-    - 済：fence_virsh
-- Load Balanced Cluster（負荷分散クラスタ）
-    - Act-Act構成
-    - 済：HAProxy
-    - 済：Keepalived
-    - 済：VRRP（Virtual Router Redundancy Protocol）
-    - LVS（Linux Virtual Server）
-        - NAT
-        - 済：Direct Routing
+- Act-Act構成
 - SANの構築
     - SANの共有
     - 済：targetcli
