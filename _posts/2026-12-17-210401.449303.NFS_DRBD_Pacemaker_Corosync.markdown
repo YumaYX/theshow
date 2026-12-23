@@ -1,6 +1,6 @@
 ---
 layout: post
-category: uncategorized
+category: 05.DRBD
 title: "NFSサーバー構築 - DRBD・Pacemaker・Corosync"
 ---
 
