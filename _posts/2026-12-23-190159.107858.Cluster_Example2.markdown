@@ -216,22 +216,32 @@ vrrp_instance VI_1 {
     # VRRP通信とVIPを使用するネットワークインターフェース
     interface ${IFACE}
 
-    
+    # VRRPグループを識別するID
     virtual_router_id 51
+
+    # MASTERを決定する優先度 1-254
     priority ${PRIORITY}
+
+    # VRRP広告パケットを送信する間隔
     advert_int 1
 
+    # VRRP広告を送信するときの送信元IPアドレス
     unicast_src_ip ${NODE_IP}
 
+    # VRRP広告を送信する相手のIPアドレス
     unicast_peer {
         ${PEER_IP}
     }
 
+    # VRRPの認証設定(plain)
     authentication {
+        # パスワード方式の認証
         auth_type PASS
+        # 認証用の文字列 - 2台のロードバランサーで同じ値
         auth_pass haproxy1
     }
 
+    # MASTERになったロードバランサーの ${IFACE} に以下のIPアドレスが付与される
     virtual_ipaddress {
         172.17.64.99/24 dev ${IFACE}
     }
