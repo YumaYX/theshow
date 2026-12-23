@@ -1,6 +1,6 @@
 ---
 layout: post
-category: uncategorized
+category: 01.はじめに
 title: "目的"
 ---
 
