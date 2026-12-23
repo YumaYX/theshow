@@ -137,8 +137,13 @@ if [[ "${HOST}" == lb* ]]; then
   firewall-cmd --permanent --add-service=https
   firewall-cmd --permanent --add-protocol=vrrp
   firewall-cmd --reload
+fi
+```
 
-  # IPVS
+## IPVS
+
+```sh
+if [[ "${HOST}" == lb* ]]; then
   dnf install -y ipvsadm
 
   modprobe ip_vs
@@ -157,30 +162,14 @@ ip_vs
 ip_vs_rr
 EOF
 
-  # --------------------------------------------------------
-  # Cleanup old IPVS units/scripts
-  # --------------------------------------------------------
-
-  systemctl disable --now ipvs-healthcheck.timer 2>/dev/null || true
-  systemctl disable --now ipvs-healthcheck.service 2>/dev/null || true
-  systemctl disable --now ipvs-setup.service 2>/dev/null || true
-
-  rm -f /etc/systemd/system/ipvs-setup.service \
-        /etc/systemd/system/ipvs-healthcheck.service \
-        /etc/systemd/system/ipvs-healthcheck.timer \
-        /usr/local/sbin/ipvs-setup.sh \
-        /usr/local/sbin/ipvs-healthcheck.sh \
-        /usr/local/sbin/chk_ipvs.sh
 fi
 ```
 
-### KEEPALIVED
+### keepalived
 
 ```sh
 if [[ "${HOST}" == lb* ]]; then
-  # Keepalived
   dnf install -y keepalived
-
   mkdir -p /etc/systemd/system/keepalived.service.d
 
   cat > /etc/systemd/system/keepalived.service.d/10-ipvs.conf <<'EOF'
@@ -190,8 +179,12 @@ ExecStartPre=/usr/sbin/modprobe ip_vs_rr
 ExecStartPre=/usr/sbin/sysctl -w net.ipv4.ip_forward=1
 ExecStartPre=/usr/sbin/sysctl -w net.ipv4.vs.conntrack=1
 EOF
+fi
+```
 
-  # Keepalived Configuration
+#### Keepalived Configuration
+
+```sh
   if [[ "${HOST}" == lb0 ]]; then
     PRIORITY=150
     STATE="MASTER"
@@ -323,7 +316,6 @@ fi
 
 ## WEB01 / WEB02
 
-
 ```sh
 if [[ "${HOST}" == w* ]]; then
 
@@ -334,8 +326,8 @@ if [[ "${HOST}" == w* ]]; then
   mkdir -p /var/www/html
 
   # SSL Certificate
-    install -m 644 /vagrant/certs/web.crt /etc/nginx/certs/web.crt
-    install -m 600 /vagrant/certs/web.key /etc/nginx/certs/web.key
+  install -m 644 /vagrant/certs/web.crt /etc/nginx/certs/web.crt
+  install -m 600 /vagrant/certs/web.key /etc/nginx/certs/web.key
 
   # Web Content
   echo "WEB SERVER ${HOST}" > /var/www/html/index.html
