@@ -1,6 +1,6 @@
 ---
 layout: post
-category: uncategorized
+category: 99.Columns
 title: "Firewalld"
 ---
 
