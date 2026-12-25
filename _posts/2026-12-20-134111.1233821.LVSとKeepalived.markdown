@@ -27,9 +27,56 @@ LB01・LB02・WEB01・WEB02を構築する。
 - Webサーバー障害時の転送先自動切り離し・復旧
 - LB01障害時のLB02へのVIP（Virtual IP：仮想IPアドレス）引き継ぎ
 
-## 鍵および証明書の作成方法
+## 鍵および証明書の作成
 
-[鍵および証明書の作成](https://yumayx.github.io/theshow/03.highavailabilitycluster/2026/12/19/204742.981440.Cluster_Example.html#%E9%8D%B5%E3%81%8A%E3%82%88%E3%81%B3%E8%A8%BC%E6%98%8E%E6%9B%B8%E3%81%AE%E4%BD%9C%E6%88%90)を参照してもらいたい。
+Vagrantを動作させるホストにて、実施すると本手順では、スムーズになる。
+
+```sh
+# Vagrantホスト側：Vagrantfileがあるディレクトリで実行
+mkdir -p certs;cd $_
+
+# CA
+openssl genrsa -out ca.key 4096
+openssl req -x509 -new -sha256 -days 3650 \
+  -key ca.key -out ca.crt -subj "/CN=Internal Root CA"
+
+# LB証明書
+openssl genrsa -out lb.key 2048
+openssl req -new -key lb.key -out lb.csr \
+  -subj "/CN=www.example.com"
+
+cat > lb.ext <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:www.example.com
+EOF
+
+openssl x509 -req -sha256 -days 825 \
+  -in lb.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -out lb.crt -extfile lb.ext
+
+cat lb.crt lb.key > lb.pem
+
+# Web証明書
+openssl genrsa -out web.key 2048
+openssl req -new -key web.key -out web.csr \
+  -subj "/CN=web.example.com"
+
+cat > web.ext <<'EOF'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:web.example.com
+EOF
+
+openssl x509 -req -sha256 -days 825 \
+  -in web.csr -CA ca.crt -CAkey ca.key -CAserial ca.srl \
+  -out web.crt -extfile web.ext
+
+chmod 600 ca.key lb.key web.key lb.pem
+cd -
+```
 
 ## IPアドレス設定
 
