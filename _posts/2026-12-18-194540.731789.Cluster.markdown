@@ -6,6 +6,24 @@ title: "高可用性クラスタ構想"
 
 以下を作りたい。
 
+```text
+                  クライアント
+                       |
+                     VIP
+                       |
+         +-------------+-------------+
+         |                           |
+      LB01 (Active)              LB02 (Standby)
+   Keepalived + HAProxy       Keepalived + HAProxy
+         |                           |
+         +-------------+-------------+
+                       |
+         +-------------+-------------+
+         |                           |
+      WEB01                       WEB02
+      (nginx)                     (nginx)
+```
+
 - Load Balancer x2
     - Active - Standby
         - Act-Actは上位に設定が必要になるため、取り扱わない。

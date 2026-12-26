@@ -7,6 +7,23 @@ title: "NFSサーバー構築 - DRBD・Pacemaker・Corosync/STONITHなし"
 AlmaLinux 9の2ノード構成で、DRBD・Pacemaker・Corosyncを使ったNFS冗長化クラスタを構築し、フェイルオーバーとNFS共有の動作を確認した。
 STONITHを無効にしているため、この手順は本番環境では使用できない。検証用の手順として、利用は自己責任で行うこと。
 
+```text
+            NFSクライアント
+                  |
+          VIP 172.17.64.100 (node0)
+                  |
+      +-----------+-----------+
+      |                       |
+ node1 172.17.64.101   node2 172.17.64.102
+ (Pacemaker/Corosync)  (Pacemaker/Corosync)
+ (DRBD Primary)        (DRBD Secondary)
+ (NFS export)          (待機)
+      |                       |
+      +------ DRBD同期 --------+
+
+※ Active-Passive / STONITHなし（検証用）
+```
+
 ## 目次
 {:.no_toc}
 

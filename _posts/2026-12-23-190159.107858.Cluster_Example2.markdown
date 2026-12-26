@@ -6,6 +6,28 @@ title: "高可用性クラスタ例 - LVS(NAT)とKeepalived"
 
 AlmaLinux 9でLVS-NAT + Keepalivedの冗長ロードバランサ構成を作る。
 
+```text
+                  クライアント
+                       |
+         VIP 172.17.64.99 (front)
+                       |
+         +-------------+-------------+
+         |                           |
+   LB01 172.17.64.100         LB02 172.17.64.101
+   LB01 172.17.65.100         LB02 172.17.65.101
+      (Keepalived + LVS-NAT)      (Keepalived + LVS-NAT)
+           MASTER                      BACKUP
+         |                           |
+         +-------------+-------------+
+                       |
+         VIP 172.17.65.99 (internal GW)
+                       |
+         +-------------+-------------+
+         |                           |
+  WEB01 172.17.65.102        WEB02 172.17.65.103
+       (nginx)                    (nginx)
+```
+
 ## 目次
 {:.no_toc}
 

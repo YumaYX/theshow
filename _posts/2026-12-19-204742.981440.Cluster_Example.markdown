@@ -6,6 +6,25 @@ title: "高可用性クラスタ例 - HAProxyとKeepalived"
 
 本稿は、AlmaLinux 9を使用し、ロードバランサ2台とWebサーバー2台で構成する冗長化されたWebシステムの検証をしている。
 
+```text
+                  クライアント
+                       |
+              VIP 172.17.64.99
+                       |
+         +-------------+-------------+
+         |                           |
+   LB01 172.17.64.100         LB02 172.17.64.101
+   (Keepalived + HAProxy)     (Keepalived + HAProxy)
+      Active / MASTER            Standby / BACKUP
+         |                           |
+         +-------------+-------------+
+                       |
+         +-------------+-------------+
+         |                           |
+  WEB01 172.17.64.102        WEB02 172.17.64.103
+       (nginx)                    (nginx)
+```
+
 ロードバランサにはHAProxyとKeepalivedを採用し、Active-Standby方式で冗長化する。通常時はLB01が通信を処理し、LB01に障害が発生した場合はLB02へ仮想IPアドレス（VIP：Virtual IP Address）を引き継ぐことで、サービスの継続性を確保する。
 
 Webサーバーにはnginxを採用し、HAProxyによって複数のWebサーバーへ通信を振り分ける。これにより、Webサーバーの負荷分散と、片方のWebサーバーに障害が発生した場合の可用性を確保する。
