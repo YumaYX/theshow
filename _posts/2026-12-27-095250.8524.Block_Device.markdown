@@ -1,0 +1,450 @@
+---
+layout: post
+category: uncategorized
+title: "iSCSIストレージサーバー（ブロックデバイス共有）"
+---
+
+本稿では、ストレージサーバーに接続されているブロックデバイスを、クライアント（イニシエーター）にiSCSI経由で公開する。
+
+ディスクイメージを作成せず、`/dev/sdb` というブロックデバイスそのものを共有する。※Vagrant環境では、`/dev/vdb`となった。
+
+## 構成
+
+| 項目 | 設定値 |
+|---|---|
+| ストレージサーバー | node1 |
+| ストレージサーバーIP | 172.17.64.201 |
+| クライアント | node2 |
+| クライアントIP | 172.17.64.202 |
+| iSCSIポート | TCP 3260 |
+| ターゲットIQN | iqn.1999-12.com.example:node01.target01 |
+| イニシエーターIQN | iqn.1999-12.com.example:node01.initiator01 |
+| 共有デバイス | /dev/sdb |
+| バックストア | block |
+| CHAPユーザー名 | username |
+| CHAPパスワード | password |
+
+## IQN（iSCSI Qualified Name）
+
+iSCSIでターゲットとイニシエーターを識別するための名前。
+
+RFC 7143、RFC 3720などで定義されている。
+
+命名規則に従って設定する。
+
+- ターゲット：`iqn.1999-12.com.example:node01.target01`
+- イニシエーター：`iqn.1999-12.com.example:node01.initiator01`
+
+## 共通設定
+
+### ホスト名・名前解決
+
+```bash
+dnf update -y
+
+# /etc/hostsの登録
+# VIP:100, node1:101, node2:102
+cat <<'EOFHOSTS' >> /etc/hosts
+172.17.64.101 node1
+172.17.64.102 node2
+EOFHOSTS
+```
+
+### 時刻同期設定
+
+```bash
+dnf install -y chrony
+
+systemctl enable --now chronyd
+```
+
+---
+
+# iSCSI : ターゲットの設定（targetcli）
+
+ディスクを公開するストレージサーバー側の設定。
+
+今回は `/dev/sdb` をiSCSI経由で公開する。
+
+## 1. 共有対象デバイスの確認
+
+```bash
+# ディスク一覧
+lsblk
+
+# デバイス情報
+fdisk -l /dev/sdb
+
+# ファイルシステム情報
+blkid /dev/sdb
+
+# ディスク上のシグネチャ確認
+wipefs -n /dev/sdb
+```
+
+共有対象のデバイスが正しいことを確認する。
+
+既存のファイルシステムやパーティションがある場合は、データの取り扱いに注意する。
+
+iSCSIで公開するデバイスは、原則としてターゲット側でマウントしない。
+
+## 2. Firewallの設定
+
+```bash
+dnf -y install firewalld
+
+systemctl enable --now firewalld
+
+# iSCSIポート開放
+firewall-cmd --permanent --add-port=3260/tcp
+
+firewall-cmd --reload
+```
+
+## 3. targetcliのインストール
+
+```bash
+dnf -y install targetcli
+
+systemctl enable --now target
+```
+
+## 4. 設定ファイルのバックアップ
+
+```bash
+cp -pv /etc/target/saveconfig.json /etc/target/saveconfig.json.bak || true
+```
+
+## 5. ブロックデバイスをバックストアとして登録
+
+fileioではなくblockを使用する。
+
+```bash
+# ブロックデバイスを登録
+targetcli /backstores/block create disk01 /dev/sdb
+```
+
+これにより、`/dev/sdb` が `disk01` という名前のバックストアとして登録される。
+
+fileioの場合はディスクイメージファイルを指定するが、blockの場合は実際のブロックデバイスを指定する。
+
+## 6. iSCSIターゲット作成
+
+```bash
+targetcli /iscsi create iqn.1999-12.com.example:node01.target01
+```
+
+## 7. LUN作成
+
+```bash
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/luns create /backstores/block/disk01
+```
+
+作成したブロックデバイスをLUNとして公開する。
+
+## 8. ACL作成
+
+接続を許可するイニシエーターのIQNを登録する。
+
+```bash
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/acls create iqn.1999-12.com.example:node01.initiator01
+```
+
+## 9. CHAP認証設定
+
+```bash
+# CHAP認証を有効化
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1 set attribute authentication=1
+
+# CHAPユーザー名設定
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/acls/iqn.1999-12.com.example:node01.initiator01 set auth userid=username
+
+# CHAPパスワード設定
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/acls/iqn.1999-12.com.example:node01.initiator01 set auth password=password
+```
+
+CHAP認証を有効化し、接続を許可するイニシエーターに認証情報を設定する。
+
+## 10. 設定保存
+
+```bash
+targetcli saveconfig
+```
+
+## 11. 設定確認
+
+```bash
+# targetcliの設定確認
+targetcli ls
+
+# iSCSIポート確認
+ss -napt | grep 3260
+```
+
+targetcliの構成が以下のようになっていることを確認する。
+
+```text
+/backstores/block
+  disk01
+
+/iscsi
+  iqn.1999-12.com.example:node01.target01
+    tpg1
+      acls
+        iqn.1999-12.com.example:node01.initiator01
+      luns
+        lun0 -> /backstores/block/disk01
+```
+
+これでターゲット側の設定は完了。
+
+---
+
+# iSCSI : イニシエーターの設定
+
+ディスクを使用するクライアント側の設定。
+
+## 1. iSCSIイニシエーターのインストール
+
+```bash
+dnf -y install iscsi-initiator-utils
+```
+
+## 2. イニシエーターIQN設定
+
+```bash
+echo "InitiatorName=iqn.1999-12.com.example:node01.initiator01" \
+  > /etc/iscsi/initiatorname.iscsi
+```
+
+設定を反映するため、必要に応じてiscsidを再起動する。
+
+```bash
+systemctl enable --now iscsid
+systemctl restart iscsid
+```
+
+## 3. ターゲットをDiscovery
+
+```bash
+iscsiadm -m discovery -t sendtargets -p 172.17.64.101
+```
+
+Discovery結果を確認する。
+
+```bash
+iscsiadm -m node -o show
+```
+
+以下のようなターゲットが表示される。
+
+```text
+172.17.64.101:3260,1 iqn.1999-12.com.example:node01.target01
+```
+
+## 4. CHAP認証設定
+
+Discoveryで登録されたターゲットに対してCHAP認証情報を設定する。
+
+```bash
+# CHAP認証方式
+iscsiadm -m node \
+  -T iqn.1999-12.com.example:node01.target01 \
+  -p 172.17.64.101 \
+  --op update \
+  -n node.session.auth.authmethod \
+  -v CHAP
+
+# CHAPユーザー名
+iscsiadm -m node \
+  -T iqn.1999-12.com.example:node01.target01 \
+  -p 172.17.64.101 \
+  --op update \
+  -n node.session.auth.username \
+  -v username
+
+# CHAPパスワード
+iscsiadm -m node \
+  -T iqn.1999-12.com.example:node01.target01 \
+  -p 172.17.64.101 \
+  --op update \
+  -n node.session.auth.password \
+  -v password
+```
+
+## 5. ターゲットにログイン
+
+```bash
+iscsiadm -m node \
+  -T iqn.1999-12.com.example:node01.target01 \
+  -p 172.17.64.101 \
+  --login
+```
+
+## 6. セッション確認
+
+```bash
+iscsiadm -m session -o show
+```
+
+ログインに成功すると、iSCSIセッションが表示される。
+
+## 7. ブロックデバイス確認
+
+```bash
+# ブロックデバイス一覧
+lsblk
+
+# パーティション一覧
+cat /proc/partitions
+
+# SCSIデバイス情報
+lsscsi
+```
+
+ストレージサーバーの `/dev/sdb` が、イニシエーター側の新しいブロックデバイスとして認識される。
+
+例えば、以下のように表示される。
+
+```text
+NAME MAJ:MIN RM SIZE RO TYPE MOUNTPOINTS
+vda 252:0 0 40G 0 disk
+sdb 8:0 0 20G 0 disk
+```
+
+この例では、新しいiSCSIデバイスが `/dev/sdb` として認識されている。
+
+デバイス名は環境によって異なるため、必ず `lsblk` で確認する。
+
+## 8. デバイスの利用
+
+今回の共有方式では、ターゲット側のブロックデバイスがそのままイニシエーター側に見える。
+
+そのため、イニシエーター側で通常のブロックデバイスと同じように操作できる。
+
+以下は、共有デバイスを新規ディスクとして初期化する場合の例。
+
+**注意：以下の操作は既存データを破壊する。未使用のディスクであることを確認してから実行すること。**
+
+```bash
+# GPTパーティションテーブル作成
+parted --script /dev/sdb "mklabel gpt"
+
+# パーティション作成
+parted --script /dev/sdb "mkpart primary 0% 100%"
+
+# ファイルシステム作成
+mkfs.xfs /dev/sdb1
+
+# マウントポイント作成
+mkdir -p /mnt/iscsi
+
+# マウント
+mount /dev/sdb1 /mnt/iscsi
+
+# 確認
+mount | grep sdb
+
+df -h
+```
+
+---
+
+# iSCSI接続解除
+
+イニシエーター側で実行する。
+
+```bash
+# アンマウント
+umount /mnt/iscsi
+
+# iSCSIログアウト
+iscsiadm -m node \
+  -T iqn.1999-12.com.example:node01.target01 \
+  -p 172.17.64.101 \
+  --logout
+
+# セッション確認
+iscsiadm -m session
+```
+
+---
+
+# fileioとblockの違い
+
+iSCSIでは、バックストアの種類によって公開するストレージの実体が異なる。
+
+| 項目 | fileio | block |
+|---|---|---|
+| バックストア | ファイル | ブロックデバイス |
+| 指定対象 | disk.img | /dev/sdb |
+| ディスクイメージ作成 | 必要 | 不要 |
+| 実ディスクの直接公開 | 不可 | 可能 |
+| 公開容量 | ファイルサイズ | デバイス容量 |
+| LUNとしての利用 | 可能 | 可能 |
+
+今回のように、物理ディスクや論理ボリュームなどのブロックデバイスをそのまま公開する場合は、blockバックストアを使用する。
+
+設定上の違いは、主にバックストアの作成部分とLUNの指定部分である。
+
+**fileioの場合**
+
+```bash
+# ディスクイメージ作成
+mkdir -p /var/lib/iscsi_disks
+
+targetcli /backstores/fileio create disk01 \
+  /var/lib/iscsi_disks/disk01.img 6G
+
+# LUN作成
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/luns create /backstores/fileio/disk01
+```
+
+**blockの場合**
+
+```bash
+# ブロックデバイス登録
+targetcli /backstores/block create disk01 /dev/sdb
+
+# LUN作成
+targetcli /iscsi/iqn.1999-12.com.example:node01.target01/tpg1/luns create /backstores/block/disk01
+```
+
+---
+
+# 注意事項
+
+## 複数イニシエーターからの同時アクセス
+
+iSCSIでは、複数のイニシエーターに同じLUNを公開することもできる。
+
+ただし、複数のホストから同じブロックデバイスに同時アクセスする場合は注意が必要。
+
+例えば、node1とnode2の両方で同じXFSファイルシステムをマウントすると、ファイルシステムが破損する可能性がある。
+
+通常のファイルシステムは、複数ホストからの同時マウントを想定していない。
+
+複数ホストで共有する場合は、GFS2などのクラスタファイルシステムや、適切なロック・フェンシングの仕組みを利用する。
+
+また、複数ホストからの書き込みを許可する場合は、ターゲット側のACLやLUNの公開範囲だけでなく、クラスタ全体の排他制御を設計する必要がある。
+
+## デバイスの管理
+
+blockバックストアでは、指定したブロックデバイスそのものが公開される。
+
+そのため、ターゲット側で共有デバイスを初期化したり、マウントしたり、別用途で書き込んだりしないようにする。
+
+---
+
+# 参考文献
+
+- [AlmaLinux 9 : iSCSI ターゲット設定（targetcli） - Server World](https://www.server-world.info/query?os=AlmaLinux_9&p=iscsi&f=1)
+- [RFC 7143: Internet Small Computer System Interface (iSCSI) Protocol](https://www.rfc-editor.org/rfc/rfc7143)
+- [iSCSIイニシエータ再入門 - JPNIC](https://www.nic.ad.jp/ja/tech/)
+
+補足として、今回の変更の本質は `fileio` を `block` に置き換えたことです。これにより、ディスクイメージを介さず `/dev/sdb` 自体をLUNとして公開できます。
+
+なお、上記は単一イニシエーターでの利用を基本とした構成です。複数イニシエーターで同時利用する場合は、別途クラスタ構成が必要です。
+
+手動で一台ずつ切り替えはできるが、実運用には向かない、pacemakerなどと組み合わせる必要があるということ。
+
