@@ -448,3 +448,5 @@ blockバックストアでは、指定したブロックデバイスそのもの
 
 手動で一台ずつ切り替えはできるが、実運用には向かない、pacemakerなどと組み合わせる必要があるということ。
 
+## 対応するVagrantfile
+`_warehouse/iSCSIBlock/Vagrant`

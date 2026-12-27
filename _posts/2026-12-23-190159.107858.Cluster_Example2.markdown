@@ -523,3 +523,6 @@ EOF
   systemctl restart lvs-nat-gateway
 fi
 ```
+
+## 対応するVagrantfile
+`_warehouse/LVSNAT/Vagrant`

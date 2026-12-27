@@ -500,3 +500,7 @@ systemctl restart pacemaker
 
 - [PacemakerとDRBDを使ったNFSクラスタの構築 \| DRBD Tech Info](https://blog.drbd.jp/2024/11/nfs-cluster-with-drbd-pacemaker/)
     - AlmaLinux9での、drbd、kmod-drbdインストールがうまくいかないため、現状と状況が変わっている可能性がある。
+
+
+## 対応するVagrantfile
+`_warehouse/NFSDRBDwithoutSTONITH/Vagrant`

@@ -124,3 +124,7 @@ df -h
     - これすげえのよ。すげえけど、何打つか探しながらコマンド見つけるのつらいよなあ。再利用が全くできない。生成AIに突っ込んで、コマンドだけ抽出してもらえばいいけど。。
 - [RFC 7143_ Internet Small Computer System Interface (iSCSI) Protocol (Consolidated) _ RFC Editor](https://www.rfc-editor.org/info/rfc7143/)
 - [iSCSIイニシエータ再入門](https://www.nic.ad.jp/ja/materials/iw/2011/proceedings/d3/d3-06.pdf)
+
+
+## 対応するVagrantfile
+`_warehouse/iSCSIFileIO/Vagrant`
