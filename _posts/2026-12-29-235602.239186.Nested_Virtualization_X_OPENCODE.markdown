@@ -22,6 +22,7 @@ Nested VirtualizationとOPENCODEを使って、インフラ検証を。環境は
 - OPENCODEのホストから隔離したい
     - コンテナPodmanからは不可だった。ネットワークインターフェースを作るための権限がない、privilegedもコンテナに与えたくない、そもそもデーモンが動作しないという理由でKVMからのアプローチ
 
+副作用は、検証にもかかわらず何が起きているかわからなくなる。一つずつ理解しながら進めるのが難しくなる。つまらない。
 
 ## 確認方法
 
@@ -35,6 +36,10 @@ cat /sys/module/kvm_intel/parameters/nested
 Yが出る場合は、Nested Virtualizationが可能である。
 
 ## Vagrantfile
+
+
+環境構築は、[KVM+Vagrant | YS910](https://yumayx.github.io/YS910/%E4%BB%AE%E6%83%B3%E5%8C%96/2024/01/01/06-03-KVM+Vagrant.html)に沿って行う。
+
 
 ```sh
 cat <<'VAGRANTEOF' > Vagrantfile
