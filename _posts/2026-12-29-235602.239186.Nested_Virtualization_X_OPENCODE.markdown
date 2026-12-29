@@ -10,14 +10,17 @@ Nested VirtualizationとOPENCODEを使って、インフラ検証を。環境は
 
 ## Nested Virtualization
 
+
 仮想マシンの上で、仮想マシンを動かすこと。
 
 
 ## モチベーション
 
-- 転がしたい
-- ホストから隔離したい
-    - コンテナからは不可だった
+
+- インフラ構築・検証をOPENCODEで転がしたい
+    - Vagrantfileの記載、動作するかどうかまでOPENCODE内で、半自動で確かめたい
+- OPENCODEのホストから隔離したい
+    - コンテナPodmanからは不可だった。ネットワークインターフェースを作るための権限がない、privilegedもコンテナに与えたくない、そもそもデーモンが動作しないという理由でKVMからのアプローチ
 
 
 ## 確認方法
@@ -102,3 +105,5 @@ opencode
 
 - [12.2. 設定 \| 仮想化の導入および管理ガイド \| Red Hat Enterprise Linux \| 7 \| Red Hat Documentation](https://docs.redhat.com/ja/documentation/red_hat_enterprise_linux/7/html/virtualization_deployment_and_administration_guide/sect-nested_virt_setup)
 - [Nested Virtualization対応のクラウドは？｜クラウドテクノロジーブログ｜ソフトバンク](https://www.softbank.jp/biz/blog/cloud-technology/articles/202305/nested-virtualization/)
+- [Vagrant \| HashiCorp Developer](https://developer.hashicorp.com/vagrant)
+
