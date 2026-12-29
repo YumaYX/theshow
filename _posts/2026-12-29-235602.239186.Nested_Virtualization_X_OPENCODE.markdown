@@ -3,3 +3,94 @@ layout: post
 category: 99.Columns
 title: "Nested Virtualization X OPENCODE"
 ---
+
+
+Nested VirtualizationとOPENCODEを使って、インフラ検証を。環境は、`AlmaLinux release 10.3 (Mauve Lion)`。
+
+
+## Nested Virtualization
+
+仮想マシンの上で、仮想マシンを動かすこと。
+
+## 確認方法
+
+### Intelの場合
+
+```sh
+cat /sys/module/kvm_intel/parameters/nested
+# => Y
+```
+
+Yが出る場合は、Nested Virtualizationが可能である。
+
+## Vagrantfile
+
+```sh
+cat <<'VAGRANTEOF' > Vagrantfile
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "almalinux/9"
+
+  config.vm.provider "libvirt" do |lv|
+    lv.cpus = 4
+    lv.memory = 1024 * 4
+    lv.machine_type = "q35"
+    lv.graphics_type = "none"
+    lv.video_type = "virtio"
+  end
+
+  config.vm.hostname = "opencode-vm"
+  config.vm.network "private_network", ip: "192.168.56.10"
+
+  config.vm.provision "shell", inline: <<-SHELL
+    set -euxo pipefail
+
+    dnf -y update
+
+    # KVM
+    dnf config-manager --set-enabled crb
+    dnf -y install qemu-kvm libvirt virt-install libvirt-devel
+    systemctl enable --now libvirtd
+    systemctl restart libvirtd
+    
+    # Vagrant
+    yum install -y yum-utils
+    yum-config-manager --add-repo https://rpm.releases.hashicorp.com/RHEL/hashicorp.repo
+    yum -y install vagrant
+    dnf groupinstall -y "Development Tools"
+    bash -c '/usr/bin/vagrant plugin install vagrant-libvirt'
+
+    # OpenCode
+    dnf -y install nodejs npm make git
+    dnf clean all
+
+    npm install -g opencode-ai@latest
+    npm install -g @modelcontextprotocol/server-filesystem
+
+    mkdir -p /work /root/.config/opencode
+    dnf -y install jq
+    echo '{"mcp":{"filesystem":{"type":"local","command":["npx","-y","@modelcontextprotocol/server-filesystem@2025.12.18","/work"],"enabled":true}}}' | jq > /root/.config/opencode/opencode.json
+
+    /usr/local/bin/opencode --version || true
+  SHELL
+end
+VAGRANTEOF
+```
+
+## 使い方
+
+```sh
+# Host
+vagrant up
+
+# @Vagrant VM
+sudo su -
+opencode
+```
+
+## 参考文献
+
+- [12.2. 設定 \| 仮想化の導入および管理ガイド \| Red Hat Enterprise Linux \| 7 \| Red Hat Documentation](https://docs.redhat.com/ja/documentation/red_hat_enterprise_linux/7/html/virtualization_deployment_and_administration_guide/sect-nested_virt_setup)
+- [Nested Virtualization対応のクラウドは？｜クラウドテクノロジーブログ｜ソフトバンク](https://www.softbank.jp/biz/blog/cloud-technology/articles/202305/nested-virtualization/)
