@@ -5,7 +5,7 @@ title: "Nested Virtualization X OPENCODE"
 ---
 
 
-Nested VirtualizationとOPENCODEを使って、インフラ検証を。環境は、`AlmaLinux release 10.3 (Mauve Lion)`。
+Nested VirtualizationとOPENCODEを使って、インフラ検証を行う。環境は、`AlmaLinux release 10.3 (Mauve Lion)`。
 
 
 ## Nested Virtualization
@@ -15,6 +15,12 @@ Nested VirtualizationとOPENCODEを使って、インフラ検証を。環境は
 
 
 ## モチベーション
+
+
+Linuxのインフラ検証のデバッグは、スクラップアンドビルドに手間がかかる。削除、インストールの繰り返しである。検証を無限回繰り返したい。IaCの思想を持って、再現するインフラ環境、システム管理を半自動的にまで持っていきたい。
+
+
+めんどくさいから、自動化したい。
 
 
 - インフラ構築・検証をOPENCODEで転がしたい
