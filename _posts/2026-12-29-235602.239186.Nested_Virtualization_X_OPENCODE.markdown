@@ -1,6 +1,6 @@
 ---
 layout: post
-category: 99.Columns
+category: 02.環境構築
 title: "Nested Virtualization X OPENCODE"
 ---
 
