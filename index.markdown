@@ -4,7 +4,7 @@ layout: default
 
 # theshow
 
-Linuxサーバーを中心としたインフラ技術について、構築・検証した内容をまとめる。GitHubレポジトリは[こちら（theshow）](https://github.com/YumaYX/theshow/)。
+Linuxサーバーを中心としたインフラ技術について、構築・検証した内容をまとめる。GitHubレポジトリは[こちら - theshow](https://github.com/YumaYX/theshow/)。
 
 
 {% assign categories = site.categories | sort %}
