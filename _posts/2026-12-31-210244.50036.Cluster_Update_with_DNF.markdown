@@ -4,4 +4,142 @@ category: 03.HighAvailabilityCluster
 title: "Cluster_Update_with_DNF"
 ---
 
+Pacemaker、Corosync、DRBDを使ったクラスタのサーバーのパッケージアップデート手順・ストラテジーを考える。
+ローリングアップデートの方法を考える。
+
+## アップデート順番
+
+### Standby(#2) -> Active(#1)のアップデート
+
+ストラテジー:Standby(#2)からアップデートがいいのではないか。
+
+1. #2の機能停止
+1. #2のアップデート
+1. #2の機能回復
+1. #2をActiveにする
+1. #1の機能停止
+1. #1のアップデート
+1. #1の機能回復
+1. #1をActiveにする
+
+## 手順コマンド
+
+Active(#1)、Standby(#2)の状態を前提とする。
+
+### 操作@#2
+
+```sh
+pcs status --full
+pcs node unstandby node1
+pcs node   standby node2
+pcs status --full
+# => node2 が OFFLINE（または standby）、サービスリソースが node1 上で無停止で稼働し続けていることを確認
+
+#drbdadm status
+```
+
+アップデートからリブートまで。
+
+```sh
+dnf -y upgrade
+
+systemctl disable pcsd
+systemctl disable pacemaker
+
+reboot
+```
+
+参考文献に以下の記載がある。
+
+> OS再起動直後に いきなり Pacemaker を起動（pcs cluster start）させてはいけません。 データ同期が完了していない状態でクラスターがリソース昇格を判断すると、サービス起動失敗やデータ不整合を招く恐れがあります。
+
+pcsd、pacemakerを起動した状態であるから、#2をstandby状態にすれば、DRBDが勝手に自動同期しないことも考えられる。これを確かめるのは難しい。そのため、念のためにも、pcsd、pacemakerに対してdisableを打っておく。`pcs cluster start`が同期に影響するのかが論点である。
+
+DRBDのサービスが上がっていなくても、切り替えが行われるところを見ると、pcsd、pacemakerの停止をすることが推奨される。
+
+```sh
+# node2 でDRBDのみを単体起動
+drbdadm up all
+
+# DRBDステータスの確認
+drbdadm status
+
+# =>
+# [root@node2 ~]# drbdadm status
+# r0 role:Secondary
+#   disk:UpToDate open:no
+#   node1 role:Primary
+#     peer-disk:UpToDate
+# 
+# [root@node2 ~]# 
+
+for f in pcsd pacemaker
+do
+  systemctl enable --now ${f}
+  systemctl restart ${f}
+  sleep 3
+done
+
+exit
+```
+
+### 操作@#1
+
+#2をActiveにする。
+
+```sh
+pcs status --full
+pcs node unstandby node2
+pcs status --full
+drbdadm status
+```
+
+アップデートする。
+
+```sh
+pcs node standby node1
+pcs status --full
+
+dnf -y upgrade
+
+systemctl disable pcsd
+systemctl disable pacemaker
+
+reboot
+```
+
+```sh
+# node1 でDRBDのみを単体起動
+drbdadm up all
+
+# DRBDステータスの確認
+drbdadm status
+
+# => UpToDateであることを確認
+```
+
+```sh
+for f in pcsd pacemaker
+do
+  systemctl enable --now ${f}                  
+  systemctl restart ${f}
+  sleep 3
+done
+
+pcs node unstandby node1
+
+pcs status --full
+drbdadm status
+```
+
+## Active(#1)に状態を戻すなら
+
+```sh
+pcs node standby node2
+pcs node unstandby node2
+```
+
+## 参考
+
+[Pacemaker+DRBD HAシステムのバージョンアップガイド \| DRBD Tech Info](https://blog.drbd.jp/2026/08/ha_update2026/)
 
