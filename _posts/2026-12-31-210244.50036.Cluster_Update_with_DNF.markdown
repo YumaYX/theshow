@@ -1,7 +1,7 @@
 ---
 layout: post
-category: 03.HighAvailabilityCluster
-title: "Cluster_Update_with_DNF"
+category: 05.DRBD
+title: "クラスタ構成のパッケージアップデート"
 ---
 
 Pacemaker、Corosync、DRBDを使ったクラスタのサーバーのパッケージアップデート手順・ストラテジーを考える。
