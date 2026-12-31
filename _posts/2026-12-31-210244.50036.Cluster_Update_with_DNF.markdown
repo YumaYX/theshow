@@ -4,14 +4,13 @@ category: 05.DRBD
 title: "クラスタ構成のパッケージアップデート"
 ---
 
-Pacemaker、Corosync、DRBDを使ったクラスタのサーバーのパッケージアップデート手順・ストラテジーを考える。
-ローリングアップデートの方法を考える。
+Pacemaker、Corosync、DRBDを使ったHAのサーバーのパッケージアップデート手順を検証する。ローリングアップデートの方法を考える。
 
 ## アップデート順番
 
 ### Standby(#2) -> Active(#1)のアップデート
 
-ストラテジー:Standby(#2)からアップデートがいいのではないか。
+ストラテジー：Standby(#2)からアップデートがいいのではないか。
 
 1. #2の機能停止
 1. #2のアップデート
@@ -33,16 +32,14 @@ pcs status --full
 pcs node unstandby node1
 pcs node   standby node2
 pcs status --full
-# => node2 が OFFLINE（または standby）、サービスリソースが node1 上で無停止で稼働し続けていることを確認
-
-#drbdadm status
 ```
 
-アップデートからリブートまで。
+node2 が OFFLINE（または standby）であることを確認する。
+
+次に、アップデートからリブートまで。
 
 ```sh
 dnf -y upgrade
-
 systemctl disable pcsd
 systemctl disable pacemaker
 
@@ -53,18 +50,16 @@ reboot
 
 > OS再起動直後に いきなり Pacemaker を起動（pcs cluster start）させてはいけません。 データ同期が完了していない状態でクラスターがリソース昇格を判断すると、サービス起動失敗やデータ不整合を招く恐れがあります。
 
-pcsd、pacemakerを起動した状態であるから、#2をstandby状態にすれば、DRBDが勝手に自動同期しないことも考えられる。これを確かめるのは難しい。そのため、念のためにも、pcsd、pacemakerに対してdisableを打っておく。`pcs cluster start`が同期に影響するのかが論点である。
+`pcs cluster start`が同期に影響するのかが論点である。
 
-DRBDのサービスが上がっていなくても、切り替えが行われるところを見ると、pcsd、pacemakerの停止をすることが推奨される。
+pcsd、pacemakerを起動した状態であるから、#2をstandby状態にすれば、DRBDが勝手に自動同期しないことも考えられる。これを確かめるのは難しい。そのため、念のためにも、pcsd、pacemakerに対してdisableを打っておく。
+
+DRBDのサービスが上がっていなくても、切り替えが行われることを確認した。ゆえにpcsd、pacemakerのサービスを停止することが推奨される。
 
 ```sh
-# node2 でDRBDのみを単体起動
 drbdadm up all
-
-# DRBDステータスの確認
 drbdadm status
 
-# =>
 # [root@node2 ~]# drbdadm status
 # r0 role:Secondary
 #   disk:UpToDate open:no
@@ -77,10 +72,7 @@ for f in pcsd pacemaker
 do
   systemctl enable --now ${f}
   systemctl restart ${f}
-  sleep 3
 done
-
-exit
 ```
 
 ### 操作@#1
@@ -94,7 +86,9 @@ pcs status --full
 drbdadm status
 ```
 
-アップデートする。
+この時点で構成はActive(#2)、Standby(#1)となった。
+
+次に#1をアップデートする。
 
 ```sh
 pcs node standby node1
@@ -109,10 +103,7 @@ reboot
 ```
 
 ```sh
-# node1 でDRBDのみを単体起動
 drbdadm up all
-
-# DRBDステータスの確認
 drbdadm status
 
 # => UpToDateであることを確認
@@ -123,7 +114,6 @@ for f in pcsd pacemaker
 do
   systemctl enable --now ${f}                  
   systemctl restart ${f}
-  sleep 3
 done
 
 pcs node unstandby node1
@@ -138,6 +128,10 @@ drbdadm status
 pcs node standby node2
 pcs node unstandby node2
 ```
+
+## `drbdadm up all`は何が起きる？
+
+
 
 ## 参考
 
