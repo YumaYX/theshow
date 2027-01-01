@@ -45,8 +45,8 @@ pcs status --full
 node2 で実行:
 
 ```sh
-dnf -y upgrade
 systemctl disable --now pcsd pacemaker
+dnf -y upgrade
 reboot
 ```
 
@@ -108,8 +108,8 @@ pcs status --full
 node1 で実行:
 
 ```sh
-dnf -y upgrade
 systemctl disable --now pcsd pacemaker
+dnf -y upgrade
 reboot
 ```
 
