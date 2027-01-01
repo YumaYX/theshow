@@ -635,7 +635,7 @@ done
 
 ## 参考文献
 
-- [「Linux Virtual Server」と「Keepalived」で作る冗長化ロードバランサ \| さくらのナレッジ](https://knowledge.sakura.ad.jp/274/)
+- [「Linux Virtual Server」と「Keepalived」で作る冗長化ロードバランサ | さくらのナレッジ](https://knowledge.sakura.ad.jp/274/)
 
 
 ## 対応するVagrantfile

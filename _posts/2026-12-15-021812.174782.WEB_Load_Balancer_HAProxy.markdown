@@ -146,7 +146,7 @@ $
 
 ## 参考文献
 
-[多機能プロクシサーバー「HAProxy」のさまざまな設定例 \| さくらのナレッジ](https://knowledge.sakura.ad.jp/8084/)
+[多機能プロクシサーバー「HAProxy」のさまざまな設定例 | さくらのナレッジ](https://knowledge.sakura.ad.jp/8084/)
 
 
 ## 対応するVagrantfile
