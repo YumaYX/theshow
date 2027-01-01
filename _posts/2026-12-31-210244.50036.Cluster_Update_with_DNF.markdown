@@ -4,80 +4,86 @@ category: 05.DRBD
 title: "クラスタ構成サーバーのパッケージアップデート"
 ---
 
-Pacemaker、Corosync、DRBDを使ったHAのサーバーのパッケージアップデート手順を検証する。ローリングアップデートの方法を考える。
+Pacemaker + Corosync + DRBD で構成した HA クラスタのパッケージアップデート手順をまとめる。  
+サービス停止時間を抑えるため、Standby 側から順に更新するローリングアップデートを前提とする。
 
-## アップデート順番
+## 前提
 
-### Standby(#2) -> Active(#1)のアップデート
+- node1: Active（#1）
+- node2: Standby（#2）
+- `pcs` / `drbdadm` が利用可能であること
+- 実行前にバックアップ・メンテナンス時間・切り戻し手順を確認すること
 
-ストラテジー：Standby(#2)からアップデートがいいのではないか。
+## 更新方針
 
-1. #2の機能停止
-1. #2のアップデート
-1. #2の機能回復
-1. #2をActiveにする
-1. #1の機能停止
-1. #1のアップデート
-1. #1の機能回復
-1. #1をActiveにする
+Standby ノードを先に更新し、動作確認後に Active を切り替えて残りのノードを更新する。
 
-## 手順コマンド
+1. node2（Standby）をクラスタから切り離して更新
+2. node2 を復帰させ、同期完了を確認
+3. node2 を Active に切り替え
+4. node1（旧 Active）を更新して復帰
+5. 必要なら node1 を Active に戻す
 
-Active(#1)、Standby(#2)の状態を前提とする。
+## 手順
 
-### 操作@#2
+### 1. node2（Standby）を更新する
+
+#### node2 を standby にする
+
+node1 で実行:
 
 ```sh
 pcs status --full
-pcs node unstandby node1
-pcs node   standby node2
+pcs node standby node2
 pcs status --full
 ```
 
-node2 が OFFLINE（または standby）であることを確認する。
+`node2` が standby（またはリソースが退避済み）であることを確認する。
 
-次に、アップデートからリブートまで。
+#### node2 を更新して再起動する
+
+node2 で実行:
 
 ```sh
 dnf -y upgrade
-systemctl disable pcsd
-systemctl disable pacemaker
-
+systemctl disable --now pcsd pacemaker
 reboot
 ```
 
-参考文献に以下の記載がある。
+再起動直後に Pacemaker を自動起動させないため、`pcsd` / `pacemaker` を無効化しておく。  
+DRBD の同期が完了していない状態でクラスタがリソース昇格を判断すると、起動失敗やデータ不整合の原因になるためである。
 
-> OS再起動直後に いきなり Pacemaker を起動（pcs cluster start）させてはいけません。 データ同期が完了していない状態でクラスターがリソース昇格を判断すると、サービス起動失敗やデータ不整合を招く恐れがあります。
+> 参考: 「OS再起動直後に いきなり Pacemaker を起動（pcs cluster start）させてはいけません。データ同期が完了していない状態でクラスターがリソース昇格を判断すると、サービス起動失敗やデータ不整合を招く恐れがあります。」
 
-`pcs cluster start`が同期に影響するのかが論点である。
+#### node2 の DRBD を起動して同期を確認する
 
-pcsd、pacemakerを起動した状態であるから、#2をstandby状態にすれば、DRBDが勝手に自動同期しないことも考えられる。これを確かめるのは難しい。そのため、念のためにも、pcsd、pacemakerに対してdisableを打っておく。
-
-DRBDのサービスが上がっていなくても、切り替えが行われることを確認した。ゆえにpcsd、pacemakerのサービスを停止することが推奨される。
+node2 で実行:
 
 ```sh
 drbdadm up all
 drbdadm status
-
-# [root@node2 ~]# drbdadm status
-# r0 role:Secondary
-#   disk:UpToDate open:no
-#   node1 role:Primary
-#     peer-disk:UpToDate
-# 
-# [root@node2 ~]# 
-
-for f in pcsd pacemaker
-do
-  systemctl enable --now ${f}
-  systemctl restart ${f}
-done
 ```
 
-### 操作@#1
+`disk:UpToDate` / `peer-disk:UpToDate` など、同期が問題ない状態であることを確認する。
 
-#2をActiveにする。
+#### node2 でクラスタサービスを再有効化する
+
+node2 で実行:
+
+```sh
+systemctl enable --now pcsd pacemaker
+```
+
+必要に応じて状態を確認する:
+
+```sh
+pcs status --full
+drbdadm status
+```
+
+### 2. node2 を Active に切り替える
+
+node1（または操作可能なノード）で実行:
 
 ```sh
 pcs status --full
@@ -86,56 +92,68 @@ pcs status --full
 drbdadm status
 ```
 
-この時点で構成はActive(#2)、Standby(#1)となった。
+この時点で、node2 が Active、node1 が Standby の構成になることを確認する。
 
-次に#1をアップデートする。
+### 3. node1（旧 Active）を更新する
+
+#### node1 を standby にする
 
 ```sh
 pcs node standby node1
 pcs status --full
+```
 
+#### node1 を更新して再起動する
+
+node1 で実行:
+
+```sh
 dnf -y upgrade
-
-systemctl disable pcsd
-systemctl disable pacemaker
-
+systemctl disable --now pcsd pacemaker
 reboot
 ```
+
+#### node1 の DRBD を起動して同期を確認する
+
+node1 で実行:
 
 ```sh
 drbdadm up all
 drbdadm status
-
-# => UpToDateであることを確認
 ```
 
+同期完了（`UpToDate`）を確認する。
+
+#### node1 でクラスタサービスを再有効化する
+
+node1 で実行:
+
 ```sh
-for f in pcsd pacemaker
-do
-  systemctl enable --now ${f}                  
-  systemctl restart ${f}
-done
-
+systemctl enable --now pcsd pacemaker
 pcs node unstandby node1
-
 pcs status --full
 drbdadm status
 ```
 
-## Active(#1)に状態を戻すなら
+## 元の構成（node1 を Active）に戻す場合
+
+更新後も node2 が Active のままの場合、計画したタイミングで切り戻す。
 
 ```sh
-pcs node   standby node2
+pcs node standby node2
 pcs node unstandby node2
+pcs status --full
+drbdadm status
 ```
 
-## `drbdadm up all`は何が起きる？
+※ 実際のリソース制約（location 制約など）により挙動は異なる。環境の設定に合わせて確認すること。
 
-- DRBD 設定ファイル（/etc/drbd.d/*.res など）に定義されたすべてのリソースを一括で起動するコマンド
-- ディスクの同期が行われる
-- `drbdadm down all`後、打鍵して、停止、起動を行うことがある。`drbdadm adjust`（事前に --dry-run で確認）の方が中断を抑えられる。
+## 補足: `drbdadm up all` の挙動
+
+- `/etc/drbd.d/*.res` などに定義された DRBD リソースをまとめて起動する。
+- 対向ノードとの接続・同期状態の確認／再同期が発生する場合がある。
+- 設定反映だけが目的なら、`drbdadm adjust --dry-run all` で差分確認後に `drbdadm adjust all` を使うと影響を抑えやすい。
 
 ## 参考
 
-[Pacemaker+DRBD HAシステムのバージョンアップガイド \| DRBD Tech Info](https://blog.drbd.jp/2026/08/ha_update2026/)
-
+- [Pacemaker+DRBD HAシステムのバージョンアップガイド \| DRBD Tech Info](https://blog.drbd.jp/2026/08/ha_update2026/)
