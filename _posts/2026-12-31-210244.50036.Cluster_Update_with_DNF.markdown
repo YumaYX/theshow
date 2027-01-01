@@ -156,4 +156,4 @@ drbdadm status
 
 ## 参考
 
-- [Pacemaker+DRBD HAシステムのバージョンアップガイド | DRBD Tech Info](https://blog.drbd.jp/2026/08/ha_update2026/)
+- [Pacemaker+DRBD HAシステムのバージョンアップガイド \| DRBD Tech Info](https://blog.drbd.jp/2026/08/ha_update2026/)
