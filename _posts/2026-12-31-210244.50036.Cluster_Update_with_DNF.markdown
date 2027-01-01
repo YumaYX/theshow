@@ -1,7 +1,7 @@
 ---
 layout: post
 category: 05.DRBD
-title: "クラスタ構成のパッケージアップデート"
+title: "クラスタ構成サーバーのパッケージアップデート"
 ---
 
 Pacemaker、Corosync、DRBDを使ったHAのサーバーのパッケージアップデート手順を検証する。ローリングアップデートの方法を考える。
@@ -125,13 +125,15 @@ drbdadm status
 ## Active(#1)に状態を戻すなら
 
 ```sh
-pcs node standby node2
+pcs node   standby node2
 pcs node unstandby node2
 ```
 
 ## `drbdadm up all`は何が起きる？
 
-
+- DRBD 設定ファイル（/etc/drbd.d/*.res など）に定義されたすべてのリソースを一括で起動するコマンド
+- ディスクの同期が行われる
+- `drbdadm down all`後、打鍵して、停止、起動を行うことがある。`drbdadm adjust`（事前に --dry-run で確認）の方が中断を抑えられる。
 
 ## 参考
 
